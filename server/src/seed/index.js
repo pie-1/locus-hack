@@ -18,6 +18,7 @@ async function run() {
     municipality: "Butwal",
     wards: [1, 2, 3, 10, 11],
     phone: "071-000001",
+    location: { lat: 27.7000, lng: 83.4500 }
   });
 
   const station = await Unit.create({
@@ -27,6 +28,7 @@ async function run() {
     municipality: "Butwal",
     wards: [11],
     parentUnit: dpo._id,
+    location: { lat: 27.7015, lng: 83.4530 }
   });
 
   const mpo = await Unit.create({
@@ -35,6 +37,7 @@ async function run() {
     district: "Kathmandu",
     municipality: "Kathmandu",
     wards: [1, 2, 3],
+    location: { lat: 27.7172, lng: 85.3240 }
   });
 
   const cyber = await Unit.create({
@@ -42,6 +45,7 @@ async function run() {
     type: "cyber_bureau",
     district: "Kathmandu",
     municipality: "Kathmandu",
+    location: { lat: 27.7100, lng: 85.3150 }
   });
 
   const control = await Unit.create({
@@ -49,6 +53,7 @@ async function run() {
     type: "control_room",
     district: "Rupandehi",
     parentUnit: dpo._id,
+    location: { lat: 27.6990, lng: 83.4490 }
   });
 
   await User.create({

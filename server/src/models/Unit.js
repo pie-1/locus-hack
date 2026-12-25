@@ -12,6 +12,8 @@ const schema = new mongoose.Schema(
     municipality: { type: String, default: null },
     wards: { type: [Number], default: [] },
     phone: { type: String, default: null },
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
     parentUnit: { type: mongoose.Schema.Types.ObjectId, ref: "Unit", default: null },
     controlRoom: { type: mongoose.Schema.Types.ObjectId, ref: "Unit", default: null },
   },

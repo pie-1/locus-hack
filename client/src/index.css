@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+@theme {
+  --color-navy: #0b2559;
+  --color-navy-700: #16387f;
+  --color-sky: #a9c7e8;
+  --color-sky-100: #e4eefa;
+  --color-gold: #d4a62a;
+  --color-gold-100: #fbf2d8;
+  --color-crimson: #c8102e;
+  --color-crimson-100: #fbe0e4;
+  --color-paper: #f4f6fa;
+  --color-slate-ink: #1f2a44;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-nepali: "Noto Sans Devanagari", "Inter", sans-serif;
+
+  --radius-card: 14px;
+  --shadow-soft: 0 1px 2px rgb(11 37 89 / 0.04), 0 8px 24px -12px rgb(11 37 89 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(11 37 89 / 0.06), 0 16px 40px -16px rgb(11 37 89 / 0.18);
+
+  --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade: fade 0.4s ease both;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-slate-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .np { font-family: var(--font-nepali); font-size: 16px; line-height: 1.7; }
+  :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+}
+
+@layer utilities {
+  .glass {
+    background: color-mix(in oklab, white 82%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .text-balance { text-wrap: balance; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
