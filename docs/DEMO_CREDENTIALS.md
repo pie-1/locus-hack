@@ -1,18 +1,22 @@
 # Demo Credentials
 
-Use these credentials to demonstrate the application.
+Use these credentials to demonstrate different roles in PrahariFlow.
 
-**Base URL**: `http://localhost:5173`
+**URL:** `http://localhost:5173` (Frontend)
 
-| Role | Email | Password | Purpose |
+## Accounts
+
+| Role | Email / Phone | Password | Capabilities |
 |---|---|---|---|
-| Citizen | citizen@demo.local | DemoPass123! | File complaints, track status |
-| Officer | officer@demo.local | DemoPass123! | Review AI extraction, route cases |
-| Supervisor | supervisor@demo.local | DemoPass123! | Oversee cases, authorize handoffs |
+| Citizen | `test1@gmail.com` | `Test1@07s` | File complaints, track status |
+| Police Officer | `testofficer@gmail.com` | `Testofficer1@07s` | Review and process complaints |
+| Control Admin | `Admin@gmail.com` | `Admin@07s` | Administrative tasks |
 
-## How to regenerate
-Run the following from the project root:
+## How to Regenerate
+Run the following command to reset demo data:
+
 ```bash
-MONGO_URI=mongodb://localhost:27017/hello-police node scripts/seed_demo.js
+npm run seed --prefix server
 ```
-*Note: Ensure your MongoDB container/service is running and accessible.*
+
+**Note:** This command clears all existing data. Ensure you have backed up any important complaints before running this.

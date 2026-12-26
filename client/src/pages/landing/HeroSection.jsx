@@ -10,8 +10,9 @@ export default function HeroSection() {
   // Green = "Smart complaint filing", police navy = "Nepal Police".
   // English: line A is the product (green), line B is the police (navy).
   // Nepali:  line A is the police (navy),  line B is the product (green).
-  const colorA = lang === "np" ? "text-navy" : "text-leaf";
-  const colorB = lang === "np" ? "text-leaf" : "text-navy";
+  // mixed = uses Nepali as base with English in parentheses
+  const colorA = lang !== "en" ? "text-navy" : "text-leaf";
+  const colorB = lang !== "en" ? "text-leaf" : "text-navy";
 
   // Visitors who prefer reduced motion get a still video frame
   useEffect(() => {

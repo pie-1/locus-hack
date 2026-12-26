@@ -187,25 +187,25 @@ const DICT = {
   },
 
   np: {
-    nav_report: "उजुरी",
-    nav_times: "समय",
-    nav_login: "लगइन",
-    nav_signup: "दर्ता ↗",
-    nav_my_cases: "मेरा मुद्दा",
-    nav_my_reports: "मेरा उजुरी",
+    nav_report: "उजुरी दिनुहोस्",
+    nav_times: "उजुरीको अवस्था हेर्नुहोस्",
+    nav_login: "लगइन (Login)",
+    nav_signup: "दर्ता गर्नुहोस् (Sign up ↗)",
+    nav_my_cases: "मेरो मुद्दा",
+    nav_my_reports: "मेरो उजुरी",
     nav_control: "कन्ट्रोल रुम",
-    nav_logout: "लगआउट",
-    nav_profile: "प्रोफाइल",
+    nav_logout: "लगआउट (Sign out)",
+    nav_profile: "प्रोफाइल (Profile)",
 
     hero_kicker: "जाहेरी लेखन र रुटिङ · नेपाल प्रहरी",
     hero_h1_a: "स्मार्ट उजुरी प्रणाली",
     hero_h1_b: "नेपाल प्रहरीका लागि।",
     hero_sub:
       "Hello Police ले रेकर्ड गरिएको कल वा स्टेशनमा दिइएको बयानलाई प्रहरी अधिकारीले स्वीकृत गरेको जाहेरी फारममा परिणत गरी सही स्टेशनमा समयसीमासहित पठाउँछ।",
-    hero_cta1: "उजुरी दर्ता गर्नुहोस् ↗",
+    hero_cta1: "उजुरी दिनुहोस् (File a Complaint) ↗",
     hero_cta2: "कसरी काम गर्छ →",
     hero_sos_a: "खतरामा हुनुहुन्छ?",
-    hero_sos_b: "१०० मा कल",
+    hero_sos_b: "१०० मा कल गर्नुहोस्",
     hero_sos_c: "— एप कुर्नु हुँदैन।",
 
     scroll_cue: "स्क्रोल",
@@ -215,7 +215,7 @@ const DICT = {
     how_h2_a: "AI ले मस्यौदा बनाउँछ। अधिकारीले",
     how_h2_em: "निर्णय गर्छ।",
     step_word: "चरण",
-    s1_l: "सुन्नु", s1_t: "कल वा स्टेशनमा आएको बयान, नेपालीमा",
+    s1_l: "सुन्नु", s1_t: "कल वा स्टेशनमा आएको बयान",
     s1_d: "नागरिक बोल्छन्। केही इन्स्टल गर्नु पर्दैन। कल सकिएपछि तुरुन्तै पढिन्छ।",
     s2_l: "मस्यौदा", s2_t: "AI ले जाहेरी फारम भर्छ",
     s2_d: "हरेक फिल्ड आफ्नो अडियोसँग जोडिन्छ। कमजोर फिल्ड एम्बर हुन्छ। छुटेका कुरा प्रश्न बन्छन्।",
@@ -224,8 +224,8 @@ const DICT = {
     s4_l: "पठाउनु", s4_t: "सही स्टेशन, समयसीमासहित",
     s4_d: "स्थानीय मुद्दा यहीँ दर्ता हुन्छ। अन्य मुद्दा सही स्टेशनमा जान्छ। ढिला भए सुपरभाइजरले देख्छ।",
 
-    fig1_k: "फिल्डमा क्लिक",
-    fig1_h: "पछाडिको सेकेन्ड सुन्नुहोस्।",
+    fig1_k: "फिल्डमा क्लिक गर्नुहोस्",
+    fig1_h: "पछाडिको अडियो सुन्नुहोस्।",
     fig1_p:
       "हरेक फिल्डसँग अडियो स्पान र विश्वास स्कोर हुन्छ। एम्बर भनेको कमजोर — अनुमान होइन। एउटै रेकर्डले जाहेरी PDF, स्टेशन प्याकेट र नागरिकको SMS भर्छ।",
     fig1_line: "AI ले मस्यौदा बनाउँछ। अधिकारीले हस्ताक्षर गर्छ। लगले प्रमाणित गर्छ।",
@@ -239,7 +239,7 @@ const DICT = {
     triage_b: "सामान्य", triage_b_n: "आजै इकाइ चाहिन्छ",
     triage_c: "पछि", triage_c_n: "दर्ता र ट्र्याक",
     triage_s: "शंकास्पद", triage_s_n: "मान्छेले जाँच्छ — स्वतः बन्द हुँदैन",
-    feed_title: "आएका कल",
+    feed_title: "आएका कलहरू",
     feed_live: "लाइभ",
     feed_note: "AI ले सुझाउँछ। अधिकारीले पुष्टि गर्छ।",
 
@@ -247,7 +247,7 @@ const DICT = {
     fig3_h: "कहाँ जाने र तपाईंको अधिकार के हो।",
     fig3_p:
       "आफ्नै शब्दमा समस्या बताउनुहोस्। हामी सही कार्यालय, के बोक्नुपर्ने र कानूनको सरल जानकारी देखाउँछौं — साथै तपाईंका अधिकार।",
-    fig3_cta: "कहाँ उजुरी दिने? ↗",
+    fig3_cta: "कहाँ उजुरी दिने? (Where should I report?) ↗",
 
     rules_k: "भरोसायोग्य",
     rules_h: "सफ्टवेयरले नतोड्ने चार नियम।",
@@ -258,8 +258,8 @@ const DICT = {
 
     close_p:
       "स्टेशनले मुद्दा स्वीकार नगरे सुपरभाइजरले देख्छ। हरेक कदम छेडछाड पत्ता लाग्ने लगमा रहन्छ।",
-    close_cta1: "कहाँ उजुरी दिने? ↗",
-    close_cta2: "प्रतिक्रिया समय हेर्नुहोस् →",
+    close_cta1: "कहाँ उजुरी दिने? (Where should I report?) ↗",
+    close_cta2: "प्रतिक्रिया समय हेर्नुहोस् (See response times) →",
 
     foot_tag: "कल रुम र स्टेशनबीचको मध्य तह। AI ले मस्यौदा बनाउँछ। अधिकारीले स्वीकृत गर्छ। घडीले जवाफदेहिता लागू गर्छ।",
     foot_badge: "प्रोटोटाइप · काल्पनिक डाटा मात्र",
@@ -269,57 +269,57 @@ const DICT = {
     foot_em_note: "खतरामा हुनुहुन्छ? प्रहरी लाइनमा कल गर्नुहोस्। अनलाइन ठगीका लागि १२४७।",
     foot_legal: "सामान्य जानकारी मात्र, कानूनी सल्लाह होइन। हरेक रिपोर्ट र रुटिङ निर्णय अधिकारीले पुष्टि गर्छ।",
 
-    report_title: "के भयो?",
+    report_title: "के भयो? (What happened?)",
     report_sub: "टाइप गर्नुहोस् वा बोल्नुहोस्। थोरै शब्दले पुग्छ। कहाँ जाने भनी हामी बताउँछौं।",
-    report_placeholder: "उदाहरण: मेरो मोबाइल हरायो...",
+    report_placeholder: "उदाहरण: मेरो मोबाइल हरायो... / Example: my phone was stolen...",
     report_speak: "बोल्नुहोस्",
     report_stop: "रोक्नुहोस्",
     report_next: "अगाडि",
     report_failed: "पठाउन सकिएन। फेरि प्रयास।",
-    report_where_title: "कहाँ जाने",
+    report_where_title: "कहाँ जाने (Where to go)",
     report_where_sub: "एक छोटो उत्तर। चाहिए फोन गर्नुहोस्।",
-    report_continue: "जारी",
-    report_back: "पछाडि",
-    report_confirm_title: "लगभग भयो",
+    report_continue: "जारी (Continue)",
+    report_back: "पछाडि (Back)",
+    report_confirm_title: "लगभग भयो (Almost done)",
     report_confirm_sub: "नाम र फोनले अधिकारीलाई सम्पर्क गर्न मद्दत गर्छ।",
-    report_name: "तपाईंको नाम",
-    report_phone: "फोन नम्बर",
-    report_send: "अनुरोध पठाउनुहोस्",
-    report_done_title: "पठाइयो",
+    report_name: "तपाईंको नाम (Your name)",
+    report_phone: "फोन नम्बर (Phone number)",
+    report_send: "अनुरोध पठाउनुहोस् (Submit Complaint)",
+    report_done_title: "पठाइयो (Sent)",
     report_done_body: "यो अनुरोध हो। अधिकारीले समीक्षा गर्नेछन्। ट्र्याकिङ नम्बर सुरक्षित राख्नुहोस्।",
-    report_tracking: "ट्र्याकिङ नम्बर",
-    report_track_btn: "ट्र्याक",
+    report_tracking: "ट्र्याकिङ नम्बर (Tracking number)",
+    report_track_btn: "ट्र्याक (Track)",
     report_another: "अर्को पठाउनुहोस्",
-    report_awareness: "जान्नुपर्ने",
-    report_rights: "तपाईंका अधिकार",
-    report_bring: "साथ ल्याउनुहोस्",
-    report_cannot: "प्रहरीले गर्न नहुने",
+    report_awareness: "जान्नुपर्ने (What to know)",
+    report_rights: "तपाईंका अधिकार (Your rights)",
+    report_bring: "साथ ल्याउनुहोस् (Bring)",
+    report_cannot: "प्रहरीले गर्न नहुने (Police cannot)",
     report_try_again: "फेरि प्रयास",
 
-    track_title: "मुद्दा ट्र्याक",
+    track_title: "मुद्दा ट्र्याक गर्नुहोस्",
     track_sub: "पाएको ट्र्याकिङ नम्बर हाल्नुहोस्।",
     track_token: "ट्र्याकिङ नम्बर",
     track_lookup: "खोज्नुहोस्",
     track_not_found: "त्यो नम्बरको मुद्दा भेटिएन।",
-    track_status: "स्थिति",
-    track_filed: "दर्ता मिति",
-    track_updated: "अन्तिम अपडेट",
-    track_receipt: "भरपाई नं.",
-    track_back: "← गृहपृष्ठ",
+    track_status: "स्थिति (Status)",
+    track_filed: "दर्ता मिति (Filed)",
+    track_updated: "अन्तिम अपडेट (Last update)",
+    track_receipt: "भरपाई नं. (Receipt no.)",
+    track_back: "← गृहपृष्ठ (Home)",
 
-    workspace_title: "मेरा मुद्दा",
+    workspace_title: "मेरो मुद्दा (My cases)",
     workspace_sub: "नयाँ रिपोर्ट यहाँ देखिन्छ। पंक्तिमा क्लिक गरी खोल्नुहोस्।",
     workspace_new: "नयाँ रिपोर्ट",
     workspace_empty: "अझै कुनै मुद्दा छैन। नयाँ रिपोर्टबाट सुरु गर्नुहोस्।",
-    workspace_col_no: "मुद्दा",
-    workspace_col_type: "प्रकार",
-    workspace_col_place: "स्थान",
-    workspace_col_status: "स्थिति",
+    workspace_col_no: "मुद्दा (Case)",
+    workspace_col_type: "प्रकार (Type)",
+    workspace_col_place: "स्थान (Place)",
+    workspace_col_status: "स्थिति (Status)",
 
     new_title: "नयाँ रिपोर्ट",
     new_sub: "कल रेकर्ड गर्नुहोस् वा रेकर्डिङ अपलोड गर्नुहोस्। मस्यौदा फारम देखिनेछ।",
-    new_record: "रेकर्ड सुरु",
-    new_stop: "रोक्नुहोस्",
+    new_record: "रेकर्ड सुरु (Start recording)",
+    new_stop: "रोक्नुहोस् (Stop)",
     new_upload: "अडियो अपलोड",
     new_create: "मस्यौदा बनाउनुहोस्",
     new_failed: "मस्यौदा बनाउन सकिएन।",
@@ -371,11 +371,13 @@ const DICT = {
   },
 };
 
+DICT.mixed = { ...DICT.np };
+
 let listeners = new Set();
-export function getLang() { return localStorage.getItem("hp_lang") || "en"; }
+export function getLang() { return localStorage.getItem("hp_lang") || "mixed"; }
 export function setLang(lang) {
   localStorage.setItem("hp_lang", lang);
-  document.documentElement.lang = lang === "np" ? "ne" : "en";
+  document.documentElement.lang = lang === "en" ? "en" : "ne";
   listeners.forEach((fn) => fn(lang));
 }
 export function useLang() {
