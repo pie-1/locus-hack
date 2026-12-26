@@ -1,0 +1,21 @@
+# Env files
+.env
+server/.env
+*.log
+
+# Node
+node_modules/
+dist/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+ai-model-cache/
+
+# Data
+data/
+
+# IDE
+.vscode/
+.idea/

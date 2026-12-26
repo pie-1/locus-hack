@@ -1,6 +1,16 @@
 const path = require("path");
 const dotenv = require("dotenv");
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+
+// Try to load .env from different locations
+const potentialPaths = [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(__dirname, "../../../.env"),
+  path.resolve(__dirname, "../../.env")
+];
+
+for (const p of potentialPaths) {
+  dotenv.config({ path: p });
+}
 
 function required(name) {
   const v = process.env[name];
@@ -21,6 +31,6 @@ module.exports = {
   FIELD_CONFIDENCE_FLOOR: Number(process.env.FIELD_CONFIDENCE_FLOOR || 0.7),
   FACE_MATCH_THRESHOLD: Number(process.env.FACE_MATCH_THRESHOLD || 0.55),
   GROQ_API_KEY: process.env.GROQ_API_KEY || "",
-GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
-GROQ_WHISPER_MODEL: process.env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo",
+  GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+  GROQ_WHISPER_MODEL: process.env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo",
 };

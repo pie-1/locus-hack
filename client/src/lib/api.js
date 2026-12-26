@@ -1,6 +1,10 @@
 import axios from "axios";
 
-export const api = axios.create({ baseURL: "/api" });
+// If running in Docker, the API base URL should be the external port
+// If running locally, it is usually localhost:4000
+const baseURL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+
+export const api = axios.create({ baseURL });
 
 api.interceptors.request.use((cfg) => {
   const t = localStorage.getItem("hp_token");

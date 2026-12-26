@@ -1,13 +1,15 @@
 version: '3.8'
 
 services:
-  mongodb:
-    image: mongo:latest
-    restart: always
-    ports:
-      - "27017:27017"
+  seeder:
+    build:
+      context: ./server
+      dockerfile: ../docker/backend.Dockerfile
+    env_file:
+      - .env
+    command: ["sh", "-c", "npm run seed && node /app/scripts/seed_demo.js"]
     volumes:
-      - mongodb_data:/data/db
+      - ./scripts:/app/scripts:ro
 
   backend:
     build:
@@ -15,12 +17,13 @@ services:
       dockerfile: ../docker/backend.Dockerfile
     ports:
       - "4000:4000"
-    environment:
-      - MONGO_URI=mongodb://mongodb:27017/hello-police
-      - AI_BASE_URL=http://ai:8000
+    env_file:
+      - .env
     depends_on:
-      - mongodb
-      - ai
+      seeder:
+        condition: service_completed_successfully
+      ai:
+        condition: service_started
 
   ai:
     build:
@@ -43,10 +46,10 @@ services:
     ports:
       - "5173:5173"
     environment:
-      - VITE_API_URL=http://localhost:4000
+      - VITE_API_URL=/api
     depends_on:
-      - backend
+      backend:
+        condition: service_started
 
 volumes:
-  mongodb_data:
   ai_models:

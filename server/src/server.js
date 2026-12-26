@@ -22,7 +22,10 @@ async function main() {
 
   const app = express();
   app.use(helmet());
-  app.use(cors());
+  app.use(cors({
+    origin: '*', // Allow all origins for development
+    credentials: true,
+  }));
   app.use(express.json({ limit: "2mb" }));
   app.use(morgan("dev"));
 
