@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
 const Case = require("../../models/Case");
+const { runPdfExtraction } = require("./aiFlow.service");
 const AuditEvent = require("../../models/AuditEvent");
 const env = require("../../config/env");
 const { requireAuth, requireRole } = require("../../middleware/auth");
@@ -193,6 +194,36 @@ router.post(
         caseId: String(caseDoc._id),
         storedAs: path.basename(req.file.path),
         status: "processing",
+      });
+    } catch (e) {
+      next(e);
+    }
+  }
+);
+
+router.post(
+  "/:id/pdf",
+  requireAuth,
+  requireRole("calltaker", "officer", "supervisor", "admin"),
+  upload.single("pdf"),
+  async (req, res, next) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: "No PDF uploaded" });
+      const caseDoc = await Case.findById(req.params.id);
+      if (!caseDoc) return res.status(404).json({ error: "Case not found" });
+
+      runPdfExtraction({
+        caseId: caseDoc._id,
+        pdfPath: req.file.path,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+      }).catch((e) => console.error("[aiFlow:pdf] error:", e.message));
+
+      res.status(202).json({
+        caseId: String(caseDoc._id),
+        storedAs: path.basename(req.file.path),
+        status: "processing",
+        socketEvent: "form:final",
       });
     } catch (e) {
       next(e);

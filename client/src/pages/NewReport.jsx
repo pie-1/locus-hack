@@ -7,23 +7,30 @@ import { useLang } from "../lib/i18n";
 
 export default function NewReport() {
   const nav = useNavigate();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const np = lang === "np";
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const recRef = useRef(null);
   const chunksRef = useRef([]);
 
-  async function ensureCase() {
-    const { data } = await api.post("/cases", { source: "call", complainant: {}, incident: {} });
+  async function ensureCase(source = "call") {
+    const { data } = await api.post("/cases", { source, complainant: {}, incident: {} });
     return data;
   }
 
-  async function uploadBlob(blob, filename, caseId) {
+  async function uploadAudio(blobOrFile, filename, caseId) {
     const fd = new FormData();
-    fd.append("audio", blob, filename);
+    fd.append("audio", blobOrFile, filename);
     fd.append("durationSec", "45");
     await api.post(`/cases/${caseId}/audio`, fd, { headers: { "Content-Type": "multipart/form-data" } });
+  }
+
+  async function uploadPdf(file, caseId) {
+    const fd = new FormData();
+    fd.append("pdf", file);
+    await api.post(`/cases/${caseId}/pdf`, fd, { headers: { "Content-Type": "multipart/form-data" } });
   }
 
   async function startRecord() {
@@ -38,38 +45,46 @@ export default function NewReport() {
         setRecording(false);
         setBusy(true);
         try {
-          const caseDoc = await ensureCase();
+          const c = await ensureCase("call");
           const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-          await uploadBlob(blob, "call.webm", caseDoc._id);
-          nav(`/draft/${caseDoc._id}`);
+          await uploadAudio(blob, "call.webm", c._id);
+          nav(`/draft/${c._id}`);
         } catch (e) {
           setErr(e.response?.data?.error || t("new_failed"));
-        } finally {
-          setBusy(false);
-        }
+        } finally { setBusy(false); }
       };
       rec.start();
       recRef.current = rec;
       setRecording(true);
     } catch {
-      setErr(t("new_failed"));
+      setErr(np ? "माइक अनुमति चाहिन्छ।" : "Microphone permission is required.");
     }
   }
 
-  async function onFile(e) {
+  async function onAudioFile(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setErr("");
-    setBusy(true);
+    setErr(""); setBusy(true);
     try {
-      const caseDoc = await ensureCase();
-      await uploadBlob(file, file.name, caseDoc._id);
-      nav(`/draft/${caseDoc._id}`);
+      const c = await ensureCase("call");
+      await uploadAudio(file, file.name, c._id);
+      nav(`/draft/${c._id}`);
     } catch (e) {
       setErr(e.response?.data?.error || t("new_failed"));
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
+  }
+
+  async function onPdfFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErr(""); setBusy(true);
+    try {
+      const c = await ensureCase("walkin");
+      await uploadPdf(file, c._id);
+      nav(`/draft/${c._id}`);
+    } catch (e) {
+      setErr(e.response?.data?.error || t("new_failed"));
+    } finally { setBusy(false); }
   }
 
   return (
@@ -80,20 +95,27 @@ export default function NewReport() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-navy">{t("new_title")}</h1>
         <p className="mt-2 text-[15px] text-ink-soft/75">{t("new_sub")}</p>
 
-        <div className="mt-6 space-y-4 rounded-card border border-navy/8 bg-white p-6 shadow-[var(--shadow-card)]">
+        <div className="mt-6 grid gap-3 rounded-card border border-navy/8 bg-white p-6 shadow-[var(--shadow-card)]">
           {!recording ? (
             <Button variant="primary" className="w-full" onClick={startRecord} loading={busy}>
-              {t("new_record")}
+              🎙 {t("new_record")}
             </Button>
           ) : (
             <Button variant="danger" className="w-full" onClick={() => recRef.current?.stop()}>
               {t("new_stop")}
             </Button>
           )}
+
           <label className="block cursor-pointer rounded-lg border-2 border-dashed border-navy/15 p-4 text-center text-sm text-ink-soft/70 hover:border-gold">
-            <input type="file" accept="audio/*" className="hidden" onChange={onFile} />
-            {t("new_upload")}
+            <input type="file" accept="audio/*" className="hidden" onChange={onAudioFile} />
+            📎 {t("new_upload")}
           </label>
+
+          <label className="block cursor-pointer rounded-lg border-2 border-dashed border-navy/15 p-4 text-center text-sm text-ink-soft/70 hover:border-gold">
+            <input type="file" accept="application/pdf" className="hidden" onChange={onPdfFile} />
+            📄 {np ? "PDF अपलोड" : "Upload PDF"}
+          </label>
+
           {err && <p className="rounded-md bg-crimson-soft px-3 py-2 text-sm text-crimson">{err}</p>}
         </div>
       </main>

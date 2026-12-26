@@ -33,4 +33,7 @@ module.exports = {
   GROQ_API_KEY: process.env.GROQ_API_KEY || "",
   GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
   GROQ_WHISPER_MODEL: process.env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo",
+  AI_PROVIDER: process.env.AI_PROVIDER || "self",
+  AI_BASE_URL_SELF: process.env.AI_BASE_URL_SELF || "http://127.0.0.1:8001",
+  AI_BASE_URL_MATE: process.env.AI_BASE_URL_MATE || "http://127.0.0.1:8000",
 };

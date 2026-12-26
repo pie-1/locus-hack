@@ -11,7 +11,7 @@ function sanitizeFields(fields, durationSec) {
     const end = Number(f.audioEnd);
     const conf = Number(f.confidence);
     if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
-    if (end > durationSec + 0.5) continue;
+    if (durationSec > 0 && end > durationSec + 0.5) continue;
     if (end < start) continue;
     out.push({
       key: f.key,
@@ -70,4 +70,37 @@ async function runFinalAI({ caseId, audioPath, durationSec, actorId, actorRole }
   return { caseDoc, transcript, callClass };
 }
 
-module.exports = { sanitizeFields, runFinalAI };
+async function runPdfExtraction({ caseId, pdfPath, actorId, actorRole }) {
+  const out = await ai.extractPdf({ pdfPath });
+  const caseDoc = await Case.findById(caseId);
+  if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
+
+  caseDoc.fields = sanitizeFields(out.fields || [], 0);
+  caseDoc.missingFields = out.missingFields || [];
+
+  if (out.caseType) caseDoc.incident.type = out.caseType;
+
+  await caseDoc.save();
+
+  await writeAudit({
+    actor: actorId,
+    actorRole,
+    action: "AI_EXTRACTED_PDF",
+    caseId: caseDoc._id,
+    payload: {
+      fieldCount: caseDoc.fields.length,
+      missingCount: caseDoc.missingFields.length,
+    },
+  });
+
+  emitToCase(String(caseDoc._id), "form:final", {
+    caseId: String(caseDoc._id),
+    fields: caseDoc.fields,
+    missingFields: caseDoc.missingFields,
+    priority: caseDoc.priority,
+  });
+
+  return { caseDoc, out };
+}
+
+module.exports = { sanitizeFields, runFinalAI, runPdfExtraction };

@@ -7,13 +7,11 @@ export default function Navbar() {
   const nav = useNavigate();
   const { lang, t, setLang } = useLang();
   const [open, setOpen] = useState(false);
+
   const token = localStorage.getItem("hp_token");
   const user = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("hp_user") || "null");
-    } catch {
-      return null;
-    }
+    try { return JSON.parse(localStorage.getItem("hp_user") || "null"); }
+    catch { return null; }
   })();
 
   function logout() {
@@ -22,12 +20,16 @@ export default function Navbar() {
     nav("/login");
   }
 
-  const homeFor =
-    user?.role === "citizen"
-      ? "/my-reports"
-      : user?.role === "supervisor" || user?.role === "admin"
-      ? "/control"
-      : "/my-cases";
+  const isCitizen = token && user?.role === "citizen";
+  const isPolice = token && user && user.role !== "citizen";
+  const isControl = token && (user?.role === "supervisor" || user?.role === "admin");
+  const isOfficer = token && (user?.role === "officer" || user?.role === "department" || user?.role === "calltaker");
+
+  const homeFor = isCitizen
+    ? "/my-reports"
+    : isControl
+    ? "/control"
+    : "/my-cases";
 
   const link = "text-[15px] text-ink-soft/80 transition-colors hover:text-leaf";
   const active = ({ isActive }) =>
@@ -36,32 +38,51 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy/6 bg-paper/95 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between px-6 md:px-8">
-        {/* LEFT: logo + name */}
-        <Link
-          to="/"
-          className="flex shrink-0 items-center gap-2.5"
-          aria-label="Hello Police home"
-        >
+        {/* LEFT: logo */}
+        <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Hello Police home">
           <img src="/images/logo.png" alt="" className="h-8 w-8 object-contain" />
           <span className="font-serif text-[21px] font-semibold tracking-tight text-navy">
             Hello Police
           </span>
         </Link>
 
-        {/* CENTER: nav links */}
-        <nav
-          className="hidden items-center justify-center gap-7 md:flex"
-          aria-label="Main"
-        >
-          <NavLink to="/report" className={active}>
-            {t("nav_report")}
-          </NavLink>
-          <NavLink to="/public-response" className={active}>
-            {t("nav_times")}
-          </NavLink>
+        {/* CENTER: role-aware nav links */}
+        <nav className="hidden items-center justify-center gap-6 md:flex" aria-label="Main">
+          {!token && (
+            <>
+              <NavLink to="/report" className={active}>{t("nav_report")}</NavLink>
+              <NavLink to="/map" className={active}>{t("nav_map")}</NavLink>
+              <NavLink to="/public-response" className={active}>{t("nav_times")}</NavLink>
+            </>
+          )}
+
+          {isCitizen && (
+            <>
+              <NavLink to="/report" className={active}>{t("nav_report")}</NavLink>
+              <NavLink to="/my-reports" className={active}>{t("nav_my_reports")}</NavLink>
+              <NavLink to="/map" className={active}>{t("nav_map")}</NavLink>
+              <NavLink to="/public-response" className={active}>{t("nav_times")}</NavLink>
+            </>
+          )}
+
+          {isOfficer && (
+            <>
+              <NavLink to="/my-cases" className={active}>{t("nav_my_cases")}</NavLink>
+              <NavLink to="/new" className={active}>{t("nav_new_report")}</NavLink>
+              <NavLink to="/map" className={active}>{t("nav_map")}</NavLink>
+            </>
+          )}
+
+          {isControl && (
+            <>
+              <NavLink to="/control" className={active}>{t("nav_control")}</NavLink>
+              <NavLink to="/my-cases" className={active}>{t("nav_my_cases")}</NavLink>
+              <NavLink to="/map" className={active}>{t("nav_map")}</NavLink>
+            </>
+          )}
         </nav>
 
-        {/* RIGHT: emergency, language, auth / account */}
+        {/* RIGHT: emergency, language, auth/account */}
         <div className="hidden shrink-0 items-center gap-3 md:flex">
           <a
             href="tel:100"
@@ -72,37 +93,24 @@ export default function Navbar() {
 
           <button
             type="button"
-            onClick={() => setLang(lang === "en" ? "np" : lang === "np" ? "mixed" : "en")}
+            onClick={() => setLang(lang === "en" ? "np" : "en")}
             aria-label="Toggle language"
             className="rounded-full border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-sky-soft"
           >
-            {lang === "en" ? "English" : lang === "np" ? "नेपाली" : "नेपाली + English"}
+            {lang === "en" ? "नेपाली" : "English"}
           </button>
 
           {token ? (
             <>
               <Link to={homeFor} className={link}>
-                {user?.role === "citizen" ? t("nav_my_reports") : t("nav_my_cases")}
+                {isCitizen ? t("nav_my_reports") : isControl ? t("nav_control") : t("nav_my_cases")}
               </Link>
-              {(user?.role === "supervisor" || user?.role === "admin") && (
-                <Link to="/control" className={link}>
-                  {t("nav_control")}
-                </Link>
-              )}
-              <Button variant="outline" size="sm" onClick={logout}>
-                {t("nav_logout")}
-              </Button>
+              <Button variant="outline" size="sm" onClick={logout}>{t("nav_logout")}</Button>
             </>
           ) : (
             <>
-              <Link to="/login" className={link}>
-                {t("nav_login")}
-              </Link>
-              <Link to="/register">
-                <Button variant="primary" size="sm">
-                  {t("nav_signup")}
-                </Button>
-              </Link>
+              <Link to="/login" className={link}>{t("nav_login")}</Link>
+              <Link to="/register"><Button variant="primary" size="sm">{t("nav_signup")}</Button></Link>
             </>
           )}
         </div>
@@ -118,75 +126,55 @@ export default function Navbar() {
         </button>
       </div>
 
-      {/* Mobile drawer */}
       {open && (
         <div className="border-t border-navy/6 bg-paper px-6 pb-5 md:hidden">
           <div className="flex flex-col gap-4 pt-4">
-            <a
-              href="tel:100"
-              className="rounded-full bg-crimson px-3 py-1.5 text-center text-xs font-bold text-white"
-            >
-              ☎ 100
-            </a>
+            <a href="tel:100" className="rounded-full bg-crimson px-3 py-1.5 text-center text-xs font-bold text-white">☎ 100</a>
 
-            <Link to="/report" className={link} onClick={() => setOpen(false)}>
-              {t("nav_report")}
-            </Link>
-            <Link
-              to="/public-response"
-              className={link}
-              onClick={() => setOpen(false)}
-            >
-              {t("nav_times")}
-            </Link>
-
-            {token ? (
+            {!token && (
               <>
-                <Link
-                  to={homeFor}
-                  className={link}
-                  onClick={() => setOpen(false)}
-                >
-                  {user?.role === "citizen" ? t("nav_my_reports") : t("nav_my_cases")}
-                </Link>
-                {(user?.role === "supervisor" || user?.role === "admin") && (
-                  <Link
-                    to="/control"
-                    className={link}
-                    onClick={() => setOpen(false)}
-                  >
-                    {t("nav_control")}
-                  </Link>
-                )}
-                <button className={`${link} text-left`} onClick={logout}>
-                  {t("nav_logout")}
-                </button>
+                <Link to="/report" className={link} onClick={() => setOpen(false)}>{t("nav_report")}</Link>
+                <Link to="/map" className={link} onClick={() => setOpen(false)}>{t("nav_map")}</Link>
+                <Link to="/public-response" className={link} onClick={() => setOpen(false)}>{t("nav_times")}</Link>
+                <Link to="/login" className={link} onClick={() => setOpen(false)}>{t("nav_login")}</Link>
+                <Link to="/register" className={link} onClick={() => setOpen(false)}>{t("nav_signup")}</Link>
               </>
-            ) : (
+            )}
+
+            {isCitizen && (
               <>
-                <Link
-                  to="/login"
-                  className={link}
-                  onClick={() => setOpen(false)}
-                >
-                  {t("nav_login")}
-                </Link>
-                <Link
-                  to="/register"
-                  className={link}
-                  onClick={() => setOpen(false)}
-                >
-                  {t("nav_signup")}
-                </Link>
+                <Link to="/report" className={link} onClick={() => setOpen(false)}>{t("nav_report")}</Link>
+                <Link to="/my-reports" className={link} onClick={() => setOpen(false)}>{t("nav_my_reports")}</Link>
+                <Link to="/map" className={link} onClick={() => setOpen(false)}>{t("nav_map")}</Link>
+                <Link to="/public-response" className={link} onClick={() => setOpen(false)}>{t("nav_times")}</Link>
+                <button className={`${link} text-left`} onClick={logout}>{t("nav_logout")}</button>
+              </>
+            )}
+
+            {isOfficer && (
+              <>
+                <Link to="/my-cases" className={link} onClick={() => setOpen(false)}>{t("nav_my_cases")}</Link>
+                <Link to="/new" className={link} onClick={() => setOpen(false)}>{t("nav_new_report")}</Link>
+                <Link to="/map" className={link} onClick={() => setOpen(false)}>{t("nav_map")}</Link>
+                <button className={`${link} text-left`} onClick={logout}>{t("nav_logout")}</button>
+              </>
+            )}
+
+            {isControl && (
+              <>
+                <Link to="/control" className={link} onClick={() => setOpen(false)}>{t("nav_control")}</Link>
+                <Link to="/my-cases" className={link} onClick={() => setOpen(false)}>{t("nav_my_cases")}</Link>
+                <Link to="/map" className={link} onClick={() => setOpen(false)}>{t("nav_map")}</Link>
+                <button className={`${link} text-left`} onClick={logout}>{t("nav_logout")}</button>
               </>
             )}
 
             <button
               type="button"
-              onClick={() => setLang(lang === "en" ? "np" : lang === "np" ? "mixed" : "en")}
+              onClick={() => setLang(lang === "en" ? "np" : "en")}
               className="self-start rounded-full border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy"
             >
-              {lang === "en" ? "English" : lang === "np" ? "नेपाली" : "नेपाली + English"}
+              {lang === "en" ? "नेपाली" : "English"}
             </button>
           </div>
         </div>

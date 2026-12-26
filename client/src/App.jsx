@@ -11,6 +11,7 @@ import ReportWhere from "./pages/ReportWhere";
 import ReportConfirm from "./pages/ReportConfirm";
 import PublicTrack from "./pages/PublicTrack";
 import PublicResponse from "./pages/PublicResponse";
+import MapPage from "./pages/MapPage";
 
 function RequireAuth({ children }) {
   const token = localStorage.getItem("hp_token");
@@ -24,22 +25,17 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Citizen flow — no login */}
       <Route path="/report" element={<Report />} />
       <Route path="/report/where" element={<ReportWhere />} />
       <Route path="/report/confirm" element={<ReportConfirm />} />
       <Route path="/track" element={<PublicTrack />} />
       <Route path="/public-response" element={<PublicResponse />} />
+      <Route path="/map" element={<MapPage />} />
 
-      {/* Logged-in citizen */}
       <Route path="/my-reports" element={<RequireAuth><MyCases /></RequireAuth>} />
-
-      {/* Police flow */}
       <Route path="/my-cases" element={<RequireAuth><MyCases /></RequireAuth>} />
       <Route path="/new" element={<RequireAuth><NewReport /></RequireAuth>} />
       <Route path="/draft/:caseId" element={<RequireAuth><Draft /></RequireAuth>} />
-
-      {/* Control room / supervisor */}
       <Route path="/control" element={<RequireAuth><ControlRoom /></RequireAuth>} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
