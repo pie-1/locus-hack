@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Button from "../components/ui/Button";
 import { api } from "../lib/api";
+import { useLang } from "../lib/i18n";
 
 function Eye({ open }) {
   return open ? (
@@ -18,13 +19,24 @@ function Eye({ open }) {
 }
 
 const AUDIENCES = [
-  { key: "citizen", label: "Citizen", field: "phone", placeholder: "98XXXXXXXX", hint: "Sign in with your phone number." },
-  { key: "police", label: "Police officer", field: "email", placeholder: "officer@nepalpolice.gov.np", hint: "Sign in with your official email." },
-  { key: "department", label: "Department", field: "email", placeholder: "station@nepalpolice.gov.np", hint: "Sign in with the station email." },
+  { key: "citizen", label: "Citizen", field: "phoneOrEmail", placeholder: "9866720186 or test1@gmail.com", hint: "Sign in with your phone or email." },
+  { key: "officer", label: "Officer", field: "email", placeholder: "testofficer@gmail.com", hint: "Sign in with your police email." },
+  { key: "department", label: "Department", field: "email", placeholder: "tokha.station@nepalipolice.gov.np", hint: "Sign in with the station email." },
+  { key: "admin", label: "Admin", field: "email", placeholder: "Admin@gmail.com", hint: "Control room access." },
 ];
+
+const DEMO = {
+  citizen: { id: "9866720186", pw: "Test1@07s" },
+  officer: { id: "testofficer@gmail.com", pw: "Testofficer1@07s" },
+  department: { id: "tokha.station@nepalipolice.gov.np", pw: "Department1@07s" },
+  admin: { id: "Admin@gmail.com", pw: "Admin@07s" },
+};
 
 export default function Login() {
   const nav = useNavigate();
+  const { t, lang } = useLang();
+  const np = lang === "np";
+
   const [audience, setAudience] = useState("citizen");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +46,14 @@ export default function Login() {
 
   const current = AUDIENCES.find((a) => a.key === audience);
 
+  function fillDemo(key) {
+    const d = DEMO[key];
+    setAudience(key);
+    setIdentifier(d.id);
+    setPassword(d.pw);
+    setErr("");
+  }
+
   async function submit(e) {
     e.preventDefault();
     setErr("");
@@ -42,12 +62,13 @@ export default function Login() {
       const { data } = await api.post("/auth/login", { identifier, password });
       localStorage.setItem("hp_token", data.token);
       localStorage.setItem("hp_user", JSON.stringify(data.user));
-      if (data.user.role === "citizen") nav("/profile");
-      else if (data.user.role === "calltaker") nav("/calltaker");
-      else if (data.user.role === "department") nav("/control");
-      else nav("/control");
+      const role = data.user.role;
+      if (role === "citizen") nav("/my-reports");
+      else if (role === "supervisor" || role === "admin") nav("/control");
+      else if (role === "department") nav("/my-cases");
+      else nav("/my-cases");
     } catch (e) {
-      setErr(e.response?.data?.error || "Invalid credentials.");
+      setErr(e.response?.data?.error || (np ? "गलत विवरण।" : "Invalid credentials."));
     } finally {
       setBusy(false);
     }
@@ -58,13 +79,13 @@ export default function Login() {
       <Navbar />
       <main className="mx-auto max-w-md px-6 py-14 md:px-8 md:py-20">
         <div className="rounded-card border border-navy/8 bg-white p-7 shadow-[var(--shadow-card)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-leaf">Sign in</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy">Welcome back</h1>
-          <p className="mt-1 text-sm text-ink-soft/65">
-            {current.hint}
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-leaf">{t("nav_login")}</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy">
+            {np ? "स्वागत छ" : "Welcome back"}
+          </h1>
+          <p className="mt-1 text-sm text-ink-soft/65">{current.hint}</p>
 
-          <div className="mt-6 grid grid-cols-3 gap-1.5 rounded-xl border border-navy/10 bg-paper p-1 text-xs font-semibold">
+          <div className="mt-6 grid grid-cols-4 gap-1.5 rounded-xl border border-navy/10 bg-paper p-1 text-xs font-semibold">
             {AUDIENCES.map((a) => (
               <button
                 key={a.key}
@@ -82,11 +103,10 @@ export default function Login() {
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-ink-soft">
-                {audience === "citizen" ? "Phone number" : "Email"}
+                {audience === "citizen" ? (np ? "फोन वा इमेल" : "Phone or email") : (np ? "इमेल" : "Email")}
               </label>
               <input
                 required
-                type={audience === "citizen" ? "tel" : "email"}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder={current.placeholder}
@@ -95,7 +115,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink-soft">Password</label>
+              <label className="mb-1.5 block text-sm font-medium text-ink-soft">{np ? "पासवर्ड" : "Password"}</label>
               <div className="relative">
                 <input
                   type={showPw ? "text" : "password"}
@@ -117,17 +137,39 @@ export default function Login() {
 
             {err && <p className="rounded-md bg-crimson-soft px-3 py-2 text-sm text-crimson">{err}</p>}
 
-            <Button type="submit" loading={busy} className="w-full" size="lg">Sign in</Button>
+            <Button type="submit" loading={busy} className="w-full" size="lg">
+              {t("nav_login")}
+            </Button>
           </form>
 
           <p className="mt-5 text-center text-sm text-ink-soft/65">
-            No account yet?{" "}
-            <Link to="/register" className="font-medium text-navy hover:text-leaf">Create one</Link>
+            {np ? "खाता छैन?" : "No account yet?"}{" "}
+            <Link to="/register" className="font-medium text-navy hover:text-leaf">{t("nav_signup")}</Link>
           </p>
         </div>
 
+        <div className="mt-6 rounded-card border border-navy/8 bg-white p-4 shadow-[var(--shadow-card)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft/55">
+            {np ? "डेमो खाताहरू (क्लिक गर्दा भरिन्छ)" : "Demo accounts (click to fill)"}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {AUDIENCES.map((a) => (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => fillDemo(a.key)}
+                className="rounded-lg border border-navy/10 px-3 py-2 text-left text-xs hover:border-gold hover:bg-paper"
+              >
+                <span className="block font-semibold text-navy">{a.label}</span>
+                <span className="block truncate text-[11px] text-ink-soft/60">{DEMO[a.key].id}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-6 text-center text-xs text-ink-soft/60">
-          Emergency? <a href="tel:100" className="font-semibold text-crimson underline">Call 100</a> — no login needed.
+          {np ? "आपत्काल?" : "Emergency?"}{" "}
+          <a href="tel:100" className="font-semibold text-crimson underline">100</a>
         </div>
       </main>
     </div>

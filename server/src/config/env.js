@@ -20,4 +20,7 @@ module.exports = {
   ESCALATION_GRACE_SECONDS: Number(process.env.ESCALATION_GRACE_SECONDS || 60),
   FIELD_CONFIDENCE_FLOOR: Number(process.env.FIELD_CONFIDENCE_FLOOR || 0.7),
   FACE_MATCH_THRESHOLD: Number(process.env.FACE_MATCH_THRESHOLD || 0.55),
+  GROQ_API_KEY: process.env.GROQ_API_KEY || "",
+GROQ_MODEL: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+GROQ_WHISPER_MODEL: process.env.GROQ_WHISPER_MODEL || "whisper-large-v3-turbo",
 };

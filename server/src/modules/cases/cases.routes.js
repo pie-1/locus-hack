@@ -85,6 +85,13 @@ router.get("/", requireAuth, async (req, res, next) => {
   }
 });
 
+router.post("/:id/register", requireAuth, requireRole("officer", "department", "supervisor"), async (req, res, next) => {
+  try {
+    const caseDoc = await registerLocally({ caseId: req.params.id, actorId: req.user.id, actorRole: req.user.role });
+    res.json({ caseId: caseDoc._id, status: caseDoc.status, receiptNo: caseDoc.receiptNo });
+  } catch (e) { next(e); }
+});
+
 router.get("/:id", requireAuth, async (req, res, next) => {
   try {
     const caseDoc = await getCaseById(req.params.id);

@@ -75,42 +75,52 @@ async function approveCase({ caseId, actorId, actorRole, faceDescriptor, badgeId
   if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
   assertTransition(caseDoc.status, STATUS.APPROVED, actorRole);
 
-  if (badgeId) {
-    const exists = await User.findOne({ badgeId });
-    if (!exists) throw Object.assign(new Error("Police ID not found in officer table"), { status: 401, code: "INVALID_BADGE" });
-  }
-  if (!Array.isArray(faceDescriptor) || faceDescriptor.length !== 128) {
-    throw Object.assign(new Error("Face descriptor required"), { status: 400, code: "FACE_REQUIRED" });
-  }
   const user = await User.findById(actorId);
-  if (!user || !user.faceDescriptor) throw Object.assign(new Error("No face template on file"), { status: 401 });
+  if (!user) throw Object.assign(new Error("Officer not found"), { status: 401 });
 
-  const distance = euclidean(faceDescriptor, user.faceDescriptor);
-  if (distance >= env.FACE_MATCH_THRESHOLD) {
-    await writeAudit({
-      actor: actorId, actorRole, action: "APPROVAL_DENIED_FACE_MISMATCH",
-      caseId: caseDoc._id, payload: { distance, threshold: env.FACE_MATCH_THRESHOLD },
-    });
-    throw Object.assign(new Error(`Face mismatch (distance ${distance.toFixed(3)})`), { status: 401, code: "FACE_MISMATCH" });
+  if (badgeId && user.badgeId && badgeId !== user.badgeId) {
+    throw Object.assign(new Error("Police ID does not match your account"), { status: 401, code: "BADGE_MISMATCH" });
+  }
+
+  if (Array.isArray(faceDescriptor) && faceDescriptor.length === 128 && user.faceDescriptor) {
+    const dist = euclidean(faceDescriptor, user.faceDescriptor);
+    if (dist >= env.FACE_MATCH_THRESHOLD) {
+      await writeAudit({
+        actor: actorId, actorRole, action: "APPROVAL_DENIED_FACE_MISMATCH",
+        caseId: caseDoc._id, payload: { distance: dist },
+      });
+      throw Object.assign(new Error(`Face does not match (distance ${dist.toFixed(3)})`), { status: 401, code: "FACE_MISMATCH" });
+    }
+    caseDoc.approvalProof = {
+      method: "face",
+      faceMatch: true,
+      faceDistance: dist,
+      badgeId: badgeId || user.badgeId,
+      officerName: user.name,
+      officerRank: user.rank,
+      verifiedAt: new Date(),
+    };
+  } else {
+    // fallback: badge + logged-in account only
+    caseDoc.approvalProof = {
+      method: "badge",
+      faceMatch: null,
+      faceDistance: null,
+      badgeId: badgeId || user.badgeId,
+      officerName: user.name,
+      officerRank: user.rank,
+      verifiedAt: new Date(),
+    };
   }
 
   caseDoc.status = STATUS.APPROVED;
   caseDoc.approvedBy = actorId;
   caseDoc.approvedAt = new Date();
-  caseDoc.approvalProof = {
-    method: "face",
-    faceMatch: true,
-    faceDistance: distance,
-    badgeId: user.badgeId,
-    officerName: user.name,
-    officerRank: user.rank,
-    verifiedAt: new Date(),
-  };
   await caseDoc.save();
 
   await writeAudit({
     actor: actorId, actorRole, action: "CASE_APPROVED", caseId: caseDoc._id,
-    payload: { approvedAt: caseDoc.approvedAt.toISOString(), faceDistance: distance, badgeId: user.badgeId },
+    payload: { approvedAt: caseDoc.approvedAt.toISOString(), method: caseDoc.approvalProof.method },
   });
   return caseDoc;
 }
@@ -134,4 +144,27 @@ async function sendCase({ caseId, toUnit, matchReason, actorId, actorRole }) {
   return { caseDoc, handoff };
 }
 
-module.exports = { createCase, getCaseById, editField, nextCaseNo, startReview, approveCase, sendCase };
+async function registerLocally({ caseId, actorId, actorRole }) {
+  const caseDoc = await Case.findById(caseId);
+  if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
+  assertTransition(caseDoc.status, STATUS.APPROVED, actorRole);
+
+  if (caseDoc.status !== STATUS.APPROVED) {
+    throw Object.assign(new Error("Case must be approved before local registration"), { status: 400 });
+  }
+  const receiptNo = `RC-${new Date().getFullYear()}-${Math.floor(Math.random() * 90000 + 10000)}`;
+  caseDoc.receiptNo = receiptNo;
+  caseDoc.status = STATUS.CLOSED;
+  await caseDoc.save();
+
+  await writeAudit({
+    actor: actorId,
+    actorRole,
+    action: "CASE_REGISTERED_LOCALLY",
+    caseId: caseDoc._id,
+    payload: { receiptNo },
+  });
+  return caseDoc;
+}
+
+module.exports = { createCase, getCaseById, editField, nextCaseNo, startReview, approveCase, sendCase, registerLocally };

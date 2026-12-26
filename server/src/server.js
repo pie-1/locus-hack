@@ -13,6 +13,7 @@ const unitRoutes = require("./modules/units/units.routes");
 const handoffRoutes = require("./modules/handoffs/handoffs.routes");
 const triageRoutes = require("./modules/triage/triage.routes");
 const demoRoutes = require("./modules/demo/demo.routes");
+const aiRoutes = require("./modules/ai/ai.routes");
 const { initSockets } = require("./sockets");
 const { startTimer } = require("./modules/timer/timer.service");
 
@@ -34,6 +35,8 @@ async function main() {
   app.use("/api/handoffs", handoffRoutes);
   app.use("/api/triage", triageRoutes);
   app.use("/api/demo", demoRoutes);
+  app.use("/api/ai", aiRoutes);
+
 
   app.use((err, _req, res, _next) => {
     const status = err.status || 500;

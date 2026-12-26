@@ -1,0 +1,77 @@
+/* Hero fills the viewport below the 72px navbar */
+.hpx-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - 72px);
+}
+
+.hpx-hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% center;
+  filter: saturate(0.95) contrast(1.03);
+}
+
+/* Soft veil: readable center, visible footage on edges */
+.hpx-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 44%, rgba(247, 246, 242, 0.90) 0%, rgba(247, 246, 242, 0.72) 55%, rgba(247, 246, 242, 0.42) 100%),
+    linear-gradient(180deg, rgba(247, 246, 242, 0.10) 0%, rgba(247, 246, 242, 0) 55%, rgba(247, 246, 242, 1) 100%);
+}
+
+/* Motion */
+.hpx-rise { opacity: 0; animation: hpx-rise 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.hpx-fade { animation: hpx-fade 0.45s ease both; }
+.hpx-live { animation: hpx-ping 1.8s ease-out infinite; }
+.hpx-feed > * { opacity: 0; animation: hpx-feed 9s ease infinite; }
+.hpx-feed > *:nth-child(1) { animation-delay: 0.2s; }
+.hpx-feed > *:nth-child(2) { animation-delay: 1.6s; }
+.hpx-feed > *:nth-child(3) { animation-delay: 3s; }
+.hpx-feed > *:nth-child(4) { animation-delay: 4.4s; }
+
+@keyframes hpx-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes hpx-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes hpx-fill { from { width: 0; } to { width: 100%; } }
+@keyframes hpx-ping { 0% { box-shadow: 0 0 0 0 rgba(10, 122, 67, 0.45); } 100% { box-shadow: 0 0 0 10px rgba(10, 122, 67, 0); } }
+@keyframes hpx-feed { 0% { opacity: 0; transform: translateY(10px); } 6%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+
+/* Scroll cue */
+.hpx-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: rgba(11, 37, 89, 0.65);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+.hpx-cue:hover { color: rgba(11, 37, 89, 0.95); }
+.hpx-cue .bar {
+  width: 1px;
+  height: 26px;
+  background: linear-gradient(180deg, rgba(11, 37, 89, 0.55), rgba(11, 37, 89, 0));
+  animation: hpx-cue 1.8s ease-in-out infinite;
+}
+@keyframes hpx-cue { 0%, 100% { transform: translateY(0); opacity: 0.6; } 50% { transform: translateY(6px); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hpx-hero-video { display: none; }
+  .hpx-hero-overlay { background: var(--color-paper); }
+  .hpx-rise, .hpx-fade, .hpx-live { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .hpx-feed > * { animation: none !important; opacity: 1 !important; }
+  .hpx-cue .bar { animation: none; }
+}

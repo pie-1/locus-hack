@@ -2,14 +2,15 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-import Profile from "./pages/Profile";
-import Review from "./pages/Review";
+import MyCases from "./pages/MyCases";
+import NewReport from "./pages/NewReport";
+import Draft from "./pages/Draft";
 import ControlRoom from "./pages/ControlRoom";
-import CitizenTriage from "./pages/CitizenTriage";
-
-const Placeholder = ({ name }) => (
-  <div className="grid min-h-screen place-items-center bg-paper text-ink-soft/60">{name} — coming next</div>
-);
+import Report from "./pages/Report";
+import ReportWhere from "./pages/ReportWhere";
+import ReportConfirm from "./pages/ReportConfirm";
+import PublicTrack from "./pages/PublicTrack";
+import PublicResponse from "./pages/PublicResponse";
 
 function RequireAuth({ children }) {
   const token = localStorage.getItem("hp_token");
@@ -22,14 +23,25 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-      <Route path="/citizen" element={<CitizenTriage />} />
-      <Route path="/citizen/report" element={<Placeholder name="Citizen complaint form" />} />
-      <Route path="/public-response" element={<Placeholder name="Public response times" />} />
-      <Route path="/track" element={<Placeholder name="Track case" />} />
-      <Route path="/calltaker" element={<RequireAuth><Placeholder name="Call-taker workspace" /></RequireAuth>} />
-      <Route path="/review/:caseId" element={<RequireAuth><Review /></RequireAuth>} />
+
+      {/* Citizen flow — no login */}
+      <Route path="/report" element={<Report />} />
+      <Route path="/report/where" element={<ReportWhere />} />
+      <Route path="/report/confirm" element={<ReportConfirm />} />
+      <Route path="/track" element={<PublicTrack />} />
+      <Route path="/public-response" element={<PublicResponse />} />
+
+      {/* Logged-in citizen */}
+      <Route path="/my-reports" element={<RequireAuth><MyCases /></RequireAuth>} />
+
+      {/* Police flow */}
+      <Route path="/my-cases" element={<RequireAuth><MyCases /></RequireAuth>} />
+      <Route path="/new" element={<RequireAuth><NewReport /></RequireAuth>} />
+      <Route path="/draft/:caseId" element={<RequireAuth><Draft /></RequireAuth>} />
+
+      {/* Control room / supervisor */}
       <Route path="/control" element={<RequireAuth><ControlRoom /></RequireAuth>} />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

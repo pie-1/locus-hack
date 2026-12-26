@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Button from "../components/ui/Button";
 import { api } from "../lib/api";
+import { useLang } from "../lib/i18n";
 
 function Eye({ open }) {
   return open ? (
@@ -18,58 +19,48 @@ function Eye({ open }) {
 }
 
 const ROLES = [
-  { key: "citizen", label: "Citizen", hint: "Track your complaints and find the right department." },
-  { key: "officer", label: "Police officer", hint: "Register with your badge / serial number." },
-  { key: "department", label: "Department", hint: "Register your station or unit so citizens can find it." },
+  { key: "citizen", label: "Citizen", hint: "Track your reports and find the right office." },
+  { key: "officer", label: "Officer", hint: "Register with your police email and serial number." },
+  { key: "department", label: "Department", hint: "Register a police office so citizens can find it." },
 ];
 
 const DEPT_TYPES = [
-  { v: "station", l: "Area / Ward Police Office" },
-  { v: "dpo", l: "District Police Office (DPO)" },
-  { v: "mpo", l: "Metropolitan Police Office (MPO)" },
+  { v: "station", l: "Police office (ward / area)" },
   { v: "cyber_bureau", l: "Cyber Bureau" },
-  { v: "women_children", l: "Women & Children Service" },
-  { v: "control_room", l: "District Control Room" },
 ];
 
 export default function Register() {
   const nav = useNavigate();
+  const { t, lang } = useLang();
+  const np = lang === "np";
+
   const [role, setRole] = useState("citizen");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [badgeId, setBadgeId] = useState("");
-  const [rank, setRank] = useState("");
   const [departmentName, setDepartmentName] = useState("");
   const [departmentType, setDepartmentType] = useState("station");
-  const [addressLabel, setAddressLabel] = useState("");
   const [district, setDistrict] = useState("");
-  const [loc, setLoc] = useState(null);
+  const [addressLabel, setAddressLabel] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function grabLocation() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (p) => setLoc({ lat: p.coords.latitude, lng: p.coords.longitude, addressLabel: addressLabel || null }),
-      () => setErr("Location permission denied."),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }
+  const currentRole = ROLES.find((r) => r.key === role);
 
   async function submit(e) {
     e.preventDefault();
     setErr("");
-    if (password.length < 6) return setErr("Password must be at least 6 characters.");
+    if (password.length < 6) return setErr(np ? "पासवर्ड कम्तीमा ६ अक्षर।" : "Password must be at least 6 characters.");
     setBusy(true);
     try {
       const payload =
         role === "citizen"
-          ? { name, phone, password, role: "citizen", location: loc || undefined }
+          ? { name, phone, email: email || undefined, password, role: "citizen" }
           : role === "officer"
-          ? { name, email, badgeId, rank, password, role: "officer" }
+          ? { name, email, badgeId, password, role: "officer" }
           : {
               name: departmentName || name,
               email,
@@ -78,31 +69,33 @@ export default function Register() {
               role: "department",
               departmentName: departmentName || name,
               departmentType,
-              addressLabel,
               district,
-              location: loc || undefined,
-            };
+              addressLabel,
+              location: loc
+                ? { lat: loc.lat, lng: loc.lng, addressLabel }
+                : addressLabel
+                ? { addressLabel }
+                : undefined,
+                        };
 
       const { data } = await api.post("/auth/register", payload);
       localStorage.setItem("hp_token", data.token);
       localStorage.setItem("hp_user", JSON.stringify(data.user));
-      nav(data.user.role === "citizen" ? "/profile" : "/control");
+      nav(data.user.role === "citizen" ? "/my-reports" : "/my-cases");
     } catch (e) {
-      setErr(e.response?.data?.error || "Registration failed.");
+      setErr(e.response?.data?.error || (np ? "दर्ता असफल।" : "Registration failed."));
     } finally {
       setBusy(false);
     }
   }
-
-  const currentRole = ROLES.find((r) => r.key === role);
 
   return (
     <div className="min-h-screen bg-paper">
       <Navbar />
       <main className="mx-auto max-w-lg px-6 py-14 md:px-8 md:py-20">
         <div className="rounded-card border border-navy/8 bg-white p-7 shadow-[var(--shadow-card)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-leaf">Create account</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy">Register</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-leaf">{np ? "दर्ता" : "Register"}</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy">{np ? "नयाँ खाता" : "Create account"}</h1>
           <p className="mt-1 text-sm text-ink-soft/65">{currentRole.hint}</p>
 
           <div className="mt-6 grid grid-cols-3 gap-1.5 rounded-xl border border-navy/10 bg-paper p-1 text-xs font-semibold">
@@ -123,51 +116,38 @@ export default function Register() {
           <form onSubmit={submit} className="mt-6 space-y-4">
             {role === "department" ? (
               <>
-                <Field label="Department name" value={departmentName} onChange={setDepartmentName} placeholder="Butwal Area Police Office" required />
+                <Field label={np ? "कार्यालयको नाम" : "Office name"} value={departmentName} onChange={setDepartmentName} placeholder="Tokha Police Station" required />
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-ink-soft">Department type</label>
+                  <label className="mb-1.5 block text-sm font-medium text-ink-soft">{np ? "प्रकार" : "Type"}</label>
                   <select
                     value={departmentType}
                     onChange={(e) => setDepartmentType(e.target.value)}
-                    className="w-full rounded-lg border border-navy/15 bg-white px-3 py-2.5 text-sm focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/20"
+                    className="w-full rounded-lg border border-navy/15 bg-white px-3 py-2.5 text-sm"
                   >
                     {DEPT_TYPES.map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}
                   </select>
                 </div>
-                <Field label="District" value={district} onChange={setDistrict} placeholder="Rupandehi" required />
-                <Field label="Address / landmark" value={addressLabel} onChange={setAddressLabel} placeholder="Butwal-11, Milanchowk" required />
+                <Field label={np ? "जिल्ला" : "District"} value={district} onChange={setDistrict} placeholder="Kathmandu" required />
+                <Field label={np ? "ठेगाना" : "Address"} value={addressLabel} onChange={setAddressLabel} placeholder="Tokha, Kathmandu" required />
               </>
             ) : (
-              <Field label="Full name" value={name} onChange={setName} placeholder={role === "officer" ? "Dan Singh Karki" : "Sita Sharma"} required />
+              <Field label={np ? "पूरा नाम" : "Full name"} value={name} onChange={setName} placeholder={role === "officer" ? "Test Officer" : "Test Citizen"} required />
             )}
 
             {role !== "citizen" && (
-              <Field label="Official email" type="email" value={email} onChange={setEmail} placeholder={role === "department" ? "butwal.station@nepalpolice.gov.np" : "officer@nepalpolice.gov.np"} required />
+              <Field label={np ? "इमेल" : "Email"} type="email" value={email} onChange={setEmail} placeholder={role === "department" ? "tokha.station@nepalipolice.gov.np" : "testofficer@gmail.com"} required />
             )}
+
             {(role === "citizen" || role === "department") && (
-              <Field label="Phone number" type="tel" value={phone} onChange={setPhone} placeholder="98XXXXXXXX" required />
+              <Field label={np ? "फोन नम्बर" : "Phone number"} type="tel" value={phone} onChange={setPhone} placeholder="9866720186" required />
             )}
 
             {role === "officer" && (
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Badge / serial" value={badgeId} onChange={setBadgeId} placeholder="00100289" required />
-                <Field label="Rank" value={rank} onChange={setRank} placeholder="Assistant Head Constable" />
-              </div>
-            )}
-
-            {(role === "citizen" || role === "department") && (
-              <div className="rounded-lg border border-navy/8 bg-paper p-3">
-                <p className="text-xs text-ink-soft/70">
-                  {role === "department" ? "Pin the station on the map for citizens." : "Share your location to see nearest stations."}
-                </p>
-                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={grabLocation}>
-                  {loc ? "Location set ✓" : "Use my location"}
-                </Button>
-              </div>
+              <Field label={np ? "सिरियल नम्बर" : "Serial number"} value={badgeId} onChange={setBadgeId} placeholder="0011" required />
             )}
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-ink-soft">Password</label>
+              <label className="mb-1.5 block text-sm font-medium text-ink-soft">{np ? "पासवर्ड" : "Password"}</label>
               <div className="relative">
                 <input
                   type={showPw ? "text" : "password"}
@@ -186,17 +166,19 @@ export default function Register() {
                   <Eye open={showPw} />
                 </button>
               </div>
-              <p className="mt-1 text-[11px] text-ink-soft/55">At least 6 characters.</p>
+              <p className="mt-1 text-[11px] text-ink-soft/55">{np ? "कम्तीमा ६ अक्षर।" : "At least 6 characters."}</p>
             </div>
 
             {err && <p className="rounded-md bg-crimson-soft px-3 py-2 text-sm text-crimson">{err}</p>}
 
-            <Button type="submit" loading={busy} className="w-full" size="lg">Create account</Button>
+            <Button type="submit" loading={busy} className="w-full" size="lg">
+              {np ? "खाता बनाउनुहोस्" : "Create account"}
+            </Button>
           </form>
 
           <p className="mt-5 text-center text-sm text-ink-soft/65">
-            Already registered?{" "}
-            <Link to="/login" className="font-medium text-navy hover:text-leaf">Sign in</Link>
+            {np ? "पहिले नै दर्ता?" : "Already registered?"}{" "}
+            <Link to="/login" className="font-medium text-navy hover:text-leaf">{t("nav_login")}</Link>
           </p>
         </div>
       </main>

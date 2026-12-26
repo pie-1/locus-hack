@@ -5,6 +5,15 @@ const { signToken } = require("../../middleware/auth");
 
 const POLICE_ROLES = ["calltaker", "officer", "supervisor", "admin"];
 
+const VALID_DEPT_TYPES = [
+  "station",
+  "dpo",
+  "mpo",
+  "cyber_bureau",
+  "control_room",
+  "women_children",
+];
+
 async function register({
   name,
   email,
@@ -22,7 +31,10 @@ async function register({
   addressLabel = null,
 }) {
   if (!name || !password || password.length < 6) {
-    throw Object.assign(new Error("Name and a password of at least 6 characters are required."), { status: 400 });
+    throw Object.assign(
+      new Error("Name and a password of at least 6 characters are required."),
+      { status: 400 }
+    );
   }
 
   const isPolice = POLICE_ROLES.includes(role);
@@ -33,21 +45,36 @@ async function register({
     if (!email) throw Object.assign(new Error("Email is required for police accounts."), { status: 400 });
     if (!badgeId) throw Object.assign(new Error("Badge / serial number is required."), { status: 400 });
     const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { badgeId }] });
-    if (exists) throw Object.assign(new Error("An account with this email or badge already exists."), { status: 409 });
+    if (exists) {
+      throw Object.assign(new Error("An account with this email or badge already exists."), { status: 409 });
+    }
   } else if (isDepartment) {
     if (!email) throw Object.assign(new Error("Email is required for department accounts."), { status: 400 });
     if (!phone) throw Object.assign(new Error("Phone number is required for department accounts."), { status: 400 });
     if (!departmentName) throw Object.assign(new Error("Department name is required."), { status: 400 });
     if (!departmentType) throw Object.assign(new Error("Department type is required."), { status: 400 });
-    if (location?.lat == null || location?.lng == null) {
-      throw Object.assign(new Error("Location coordinates are required to pin the department on the map."), { status: 400 });
+    if (!VALID_DEPT_TYPES.includes(departmentType)) {
+      throw Object.assign(new Error("Unknown department type."), { status: 400 });
+    }
+    // Location is now optional: coordinates OR a plain address string is enough.
+    const hasCoords = location?.lat != null && location?.lng != null;
+    const hasAddress = Boolean(addressLabel && addressLabel.trim());
+    if (!hasCoords && !hasAddress) {
+      throw Object.assign(
+        new Error("Provide either coordinates or an address for the department."),
+        { status: 400 }
+      );
     }
     const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone }] });
-    if (exists) throw Object.assign(new Error("An account with this email or phone already exists."), { status: 409 });
+    if (exists) {
+      throw Object.assign(new Error("An account with this email or phone already exists."), { status: 409 });
+    }
   } else if (isCitizen) {
     if (!phone) throw Object.assign(new Error("Phone number is required for citizen accounts."), { status: 400 });
     const exists = await User.findOne({ phone });
-    if (exists) throw Object.assign(new Error("An account with this phone already exists."), { status: 409 });
+    if (exists) {
+      throw Object.assign(new Error("An account with this phone already exists."), { status: 409 });
+    }
   } else {
     throw Object.assign(new Error("Unknown role."), { status: 400 });
   }
@@ -73,18 +100,33 @@ async function register({
 
   const user = await User.create(doc);
 
-  // For department accounts, also create or link the Unit so citizens can see them on the map
+  // Department accounts: create or link a Unit so citizens see it on the map
   if (isDepartment) {
+    const lat = location?.lat != null ? location.lat : null;
+    const lng = location?.lng != null ? location.lng : null;
+    const label = (location?.addressLabel || addressLabel || "").trim() || null;
+
     const unit = await Unit.create({
       name: departmentName,
       type: departmentType,
       district: district || "Unknown",
-      municipality: addressLabel || null,
+      municipality: label,
       phone,
-      lat: location.lat,
-      lng: location.lng,
+      lat,
+      lng,
     });
-    await User.updateOne({ _id: user._id }, { $set: { unitId: unit._id } });
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          unitId: unit._id,
+          ...(label && !user.location?.addressLabel
+            ? { "location.addressLabel": label }
+            : {}),
+        },
+      }
+    );
     user.unitId = unit._id;
   }
 

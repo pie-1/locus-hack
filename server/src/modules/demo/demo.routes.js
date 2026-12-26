@@ -12,9 +12,7 @@ const router = express.Router();
 router.get("/audit/verify", requireAuth, async (_req, res, next) => {
   try {
     res.json(await verifyChain());
-  } catch (e) {
-    next(e);
-  }
+  } catch (e) { next(e); }
 });
 
 router.post("/reset", requireAuth, requireRole("supervisor", "admin"), async (_req, res, next) => {
