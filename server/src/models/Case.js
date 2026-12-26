@@ -27,15 +27,21 @@ const fieldSchema = new mongoose.Schema(
 const caseSchema = new mongoose.Schema(
   {
     caseNo: { type: String, required: true, unique: true, index: true },
+    receiptNo: { type: String, default: null },
     source: { type: String, enum: ["call", "walkin", "online"], required: true },
     status: { type: String, enum: Object.values(STATUS), default: STATUS.DRAFT, index: true },
-    priority: { type: String, enum: ["low", "normal", "high"], default: "normal" },
-    callClass: { type: String, enum: ["EMERGENCY", "INTERMEDIATE", "SCAM", null], default: null },
+    priority: { type: String, enum: ["A", "B", "C", "S"], default: "C" },
+    sensitive: { type: Boolean, default: false },
 
     complainant: {
       name: { type: String, default: null },
       phone: { type: String, default: null },
       address: { type: String, default: null },
+    },
+    location: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      addressLabel: { type: String, default: null },
     },
     incident: {
       type: { type: String, default: null },
@@ -47,20 +53,24 @@ const caseSchema = new mongoose.Schema(
     },
 
     fields: { type: [fieldSchema], default: [] },
-    missingFields: [
-      {
-        key: { type: String },
-        question: { type: String },
-      },
-    ],
+    missingFields: [{ key: { type: String }, question: { type: String } }],
 
     formType: { type: String, default: "Schedule5" },
-    recordingId: { type: mongoose.Schema.Types.ObjectId, ref: "Recording", default: null },
+    legalCardId: { type: mongoose.Schema.Types.ObjectId, ref: "LegalCard", default: null },
 
     firstResponseDueAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     approvedAt: { type: Date, default: null },
+    approvalProof: {
+      method: { type: String, default: null },
+      faceMatch: { type: Boolean, default: null },
+      faceDistance: { type: Number, default: null },
+      badgeId: { type: String, default: null },
+      officerName: { type: String, default: null },
+      officerRank: { type: String, default: null },
+      verifiedAt: { type: Date, default: null },
+    },
 
     trackingToken: { type: String, default: null, index: true },
   },

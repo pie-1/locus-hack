@@ -8,12 +8,11 @@ const { connectDB } = require("./config/db");
 
 const authRoutes = require("./modules/auth/auth.routes");
 const caseRoutes = require("./modules/cases/cases.routes");
+const publicRoutes = require("./modules/cases/public.routes");
 const unitRoutes = require("./modules/units/units.routes");
 const handoffRoutes = require("./modules/handoffs/handoffs.routes");
+const triageRoutes = require("./modules/triage/triage.routes");
 const demoRoutes = require("./modules/demo/demo.routes");
-const publicRoutes = require("./modules/cases/public.routes");
-
-
 const { initSockets } = require("./sockets");
 const { startTimer } = require("./modules/timer/timer.service");
 
@@ -30,10 +29,11 @@ async function main() {
 
   app.use("/api/auth", authRoutes);
   app.use("/api/cases", caseRoutes);
+  app.use("/api/public", publicRoutes);
   app.use("/api/units", unitRoutes);
   app.use("/api/handoffs", handoffRoutes);
+  app.use("/api/triage", triageRoutes);
   app.use("/api/demo", demoRoutes);
-  app.use("/api/public", publicRoutes);
 
   app.use((err, _req, res, _next) => {
     const status = err.status || 500;
@@ -43,11 +43,7 @@ async function main() {
   const server = http.createServer(app);
   initSockets(server);
   startTimer();
-
   server.listen(env.PORT, () => console.log(`[server] listening on ${env.PORT}`));
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main().catch((e) => { console.error(e); process.exit(1); });

@@ -11,10 +11,10 @@ api.interceptors.request.use((cfg) => {
 api.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !location.pathname.startsWith("/login")) {
       localStorage.removeItem("hp_token");
       localStorage.removeItem("hp_user");
-      if (!location.pathname.startsWith("/login")) location.href = "/login";
+      location.href = "/login";
     }
     return Promise.reject(err);
   }

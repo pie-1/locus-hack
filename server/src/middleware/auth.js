@@ -32,13 +32,4 @@ function requireRole(...roles) {
   };
 }
 
-/** Officer/supervisor can access a case only if it belongs to their unit      */
-function requireUnitAccess(caseDoc) {
-  return (req, res, next) => {
-    if (req.user.role === "supervisor" || req.user.role === "calltaker") return next();
-    if (req.user.role !== "officer") return res.status(403).json({ error: "Forbidden" });
-    next();
-  };
-}
-
-module.exports = { signToken, requireAuth, requireRole, requireUnitAccess };
+module.exports = { signToken, requireAuth, requireRole };

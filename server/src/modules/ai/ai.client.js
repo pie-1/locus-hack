@@ -46,5 +46,8 @@ async function extract({ segments }) {
 async function classify({ segments }) {
   return callAI("/classify", { segments });
 }
+async function triage({ text, location }) {
+  return callAI("/triage", { text, location });
+}
 
-module.exports = { transcribe, extract, classify };
+module.exports = { transcribe, extract, classify, triage };

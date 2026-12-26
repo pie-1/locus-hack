@@ -5,7 +5,7 @@ const schema = new mongoose.Schema(
     name: { type: String, required: true },
     type: {
       type: String,
-      enum: ["station", "dpo", "mpo", "cyber_bureau", "control_room"],
+      enum: ["station", "dpo", "mpo", "cyber_bureau", "control_room", "women_children"],
       required: true,
     },
     district: { type: String, required: true },

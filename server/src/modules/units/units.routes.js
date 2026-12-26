@@ -6,11 +6,8 @@ const router = express.Router();
 
 router.get("/", requireAuth, async (_req, res, next) => {
   try {
-    const units = await Unit.find().lean();
-    res.json(units);
-  } catch (e) {
-    next(e);
-  }
+    res.json(await Unit.find().lean());
+  } catch (e) { next(e); }
 });
 
 module.exports = router;

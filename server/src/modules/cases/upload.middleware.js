@@ -8,9 +8,10 @@ if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => cb(null, `${req.params.id}-${Date.now()}${path.extname(file.originalname || ".webm")}`),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || ".webm");
+    cb(null, `${req.params.id || "tmp"}-${Date.now()}${ext}`);
+  },
 });
 
-const upload = multer({ storage, limits: { fileSize: 50 * 1024 * 1024 } });
-
-module.exports = { upload };
+module.exports = { upload: multer({ storage, limits: { fileSize: 50 * 1024 * 1024 } }) };

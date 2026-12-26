@@ -14,4 +14,8 @@ const schema = new mongoose.Schema(
   { versionKey: false }
 );
 
+schema.index({ caseId: 1, time: 1 });
+schema.index({ actor: 1, time: -1 });
+schema.index({ action: 1, time: -1 });
+
 module.exports = mongoose.model("AuditEvent", schema);

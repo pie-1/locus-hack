@@ -1,33 +1,135 @@
 const bcrypt = require("bcryptjs");
 const User = require("../../models/User");
+const Unit = require("../../models/Unit");
 const { signToken } = require("../../middleware/auth");
 
-async function register({ name, email, password, role, unitId = null, shift = null }) {
-  const exists = await User.findOne({ email: email.toLowerCase() });
-  if (exists) {
-    const err = new Error("Email already registered");
-    err.status = 409;
-    throw err;
+const POLICE_ROLES = ["calltaker", "officer", "supervisor", "admin"];
+
+async function register({
+  name,
+  email,
+  phone,
+  password,
+  role,
+  unitId = null,
+  badgeId = null,
+  rank = null,
+  citizenNo = null,
+  district = null,
+  location = null,
+  departmentName = null,
+  departmentType = null,
+  addressLabel = null,
+}) {
+  if (!name || !password || password.length < 6) {
+    throw Object.assign(new Error("Name and a password of at least 6 characters are required."), { status: 400 });
   }
+
+  const isPolice = POLICE_ROLES.includes(role);
+  const isDepartment = role === "department";
+  const isCitizen = role === "citizen";
+
+  if (isPolice) {
+    if (!email) throw Object.assign(new Error("Email is required for police accounts."), { status: 400 });
+    if (!badgeId) throw Object.assign(new Error("Badge / serial number is required."), { status: 400 });
+    const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { badgeId }] });
+    if (exists) throw Object.assign(new Error("An account with this email or badge already exists."), { status: 409 });
+  } else if (isDepartment) {
+    if (!email) throw Object.assign(new Error("Email is required for department accounts."), { status: 400 });
+    if (!phone) throw Object.assign(new Error("Phone number is required for department accounts."), { status: 400 });
+    if (!departmentName) throw Object.assign(new Error("Department name is required."), { status: 400 });
+    if (!departmentType) throw Object.assign(new Error("Department type is required."), { status: 400 });
+    if (location?.lat == null || location?.lng == null) {
+      throw Object.assign(new Error("Location coordinates are required to pin the department on the map."), { status: 400 });
+    }
+    const exists = await User.findOne({ $or: [{ email: email.toLowerCase() }, { phone }] });
+    if (exists) throw Object.assign(new Error("An account with this email or phone already exists."), { status: 409 });
+  } else if (isCitizen) {
+    if (!phone) throw Object.assign(new Error("Phone number is required for citizen accounts."), { status: 400 });
+    const exists = await User.findOne({ phone });
+    if (exists) throw Object.assign(new Error("An account with this phone already exists."), { status: 409 });
+  } else {
+    throw Object.assign(new Error("Unknown role."), { status: 400 });
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({ name, email, passwordHash, role, unitId, shift });
+
+  const doc = {
+    name: name.trim(),
+    passwordHash,
+    role,
+    unitId,
+    badgeId,
+    rank,
+    citizenNo,
+    district,
+    departmentName,
+    departmentType,
+    addressLabel,
+  };
+  if (email) doc.email = email.toLowerCase();
+  if (phone) doc.phone = phone;
+  if (location) doc.location = location;
+
+  const user = await User.create(doc);
+
+  // For department accounts, also create or link the Unit so citizens can see them on the map
+  if (isDepartment) {
+    const unit = await Unit.create({
+      name: departmentName,
+      type: departmentType,
+      district: district || "Unknown",
+      municipality: addressLabel || null,
+      phone,
+      lat: location.lat,
+      lng: location.lng,
+    });
+    await User.updateOne({ _id: user._id }, { $set: { unitId: unit._id } });
+    user.unitId = unit._id;
+  }
+
   return { user, token: signToken(user) };
 }
 
-async function login({ email, password }) {
-  const user = await User.findOne({ email: email.toLowerCase() });
-  if (!user) {
-    const err = new Error("Invalid credentials");
-    err.status = 401;
-    throw err;
+async function login({ identifier, email, phone, password }) {
+  const id = identifier || email || phone;
+  if (!id || !password) {
+    throw Object.assign(new Error("Credentials are required."), { status: 400 });
   }
+
+  const query = id.includes("@") ? { email: id.toLowerCase() } : { phone: id };
+  const user = await User.findOne(query);
+  if (!user) throw Object.assign(new Error("Invalid credentials."), { status: 401 });
+
   const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) {
-    const err = new Error("Invalid credentials");
-    err.status = 401;
-    throw err;
-  }
+  if (!ok) throw Object.assign(new Error("Invalid credentials."), { status: 401 });
+
   return { user, token: signToken(user) };
 }
 
-module.exports = { register, login };
+async function enrollFace({ userId, faceDescriptor }) {
+  if (!Array.isArray(faceDescriptor) || faceDescriptor.length !== 128) {
+    throw Object.assign(new Error("faceDescriptor must be 128 numbers."), { status: 400 });
+  }
+  await User.updateOne({ _id: userId }, { $set: { faceDescriptor } });
+}
+
+function publicUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email || null,
+    phone: user.phone || null,
+    role: user.role,
+    unitId: user.unitId || null,
+    badgeId: user.badgeId || null,
+    rank: user.rank || null,
+    district: user.district || null,
+    departmentName: user.departmentName || null,
+    departmentType: user.departmentType || null,
+    addressLabel: user.addressLabel || null,
+    location: user.location || null,
+  };
+}
+
+module.exports = { register, login, enrollFace, publicUser };

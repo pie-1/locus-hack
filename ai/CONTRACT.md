@@ -1,20 +1,21 @@
 # Hello Police — AI Service Contract
 
-The Node backend calls your FastAPI service at `AI_BASE_URL` (default `http://127.0.0.1:8000`).
+Node backend calls your FastAPI service at `AI_BASE_URL` (default `http://127.0.0.1:8000`).
 
-## Hard rules (enforced by Node, violations return 502)
+## Hard rules (Node rejects violations with 502)
 
 1. Response JSON must NOT contain any of these keys anywhere in the tree:
    `status`, `caseStatus`, `assignedUnit`, `approved`, `confirmedUnit`
-2. All strings are UTF-8 Devanagari. Send `Content-Type: application/json; charset=utf-8`.
+2. All strings are UTF-8 Devanagari. Use `Content-Type: application/json; charset=utf-8`.
 3. Never write to MongoDB. Node is the only writer.
 4. `audioPath` is an absolute path on the same machine.
 5. Inference must finish under 30s per request (Node aborts at 30s).
+6. Never generate legal text, section numbers, rights, or constitution references.
+   Node attaches hand-written legal cards and rights bullets. You only pick a key.
 
 ---
 
 ## GET /health
-
 Response: `{ "ok": true }`
 
 ---
@@ -34,10 +35,11 @@ Response:
 }
 
 Rules:
-- `segments` is required, array. Each: `start` seconds float, `end` float, `text` string, `confidence` 0–1.
+- `segments` required, array. Each item: `start` (float seconds), `end` (float seconds),
+  `text` (string), `confidence` (0–1).
 - `partial: true` → return whatever is decoded so far. If unsupported, return
   `{ "text": "", "isPartial": true, "segments": [] }` — Node degrades gracefully.
-- Input audio: webm/opus (browser MediaRecorder) or wav/mp3. Use ffmpeg to convert if needed.
+- Input audio: webm/opus (browser MediaRecorder) or wav/mp3. Convert with ffmpeg if needed.
 
 ---
 
@@ -61,7 +63,7 @@ Response:
 Rules:
 - Every field MUST have `audioStart`, `audioEnd`, `confidence`.
 - A field without a matching transcript span MUST be omitted — never guess.
-- Canonical keys (use exactly these):
+- Canonical keys (use exactly):
   complainant.name, complainant.address, complainant.phone,
   incident.type, incident.placeText, incident.ward, incident.bsDate, incident.timeText,
   accused.name, accused.address, accused.description, accused.parentName,
@@ -69,7 +71,7 @@ Rules:
   vehicle.number, narrative
 - `missingFields` are questions in Nepali, not empty strings.
 - `suggestedFormType`: `"Schedule5"` for this demo.
-- Use regex post-processing for phone (98XXXXXXXXX), vehicle plate, BS date (२०८३/०७/०६) — more reliable than LLM.
+- Use regex post-processing for phone (98XXXXXXXXX), vehicle plate, BS date (२०८३/०७/०६).
 
 ---
 
@@ -88,9 +90,43 @@ Response:
 }
 
 Rules:
-- `label` ∈ {"EMERGENCY", "INTERMEDIATE", "SCAM"} (Nepal Police A/B/C classes).
-- Node downgrades EMERGENCY with confidence < 0.6 to INTERMEDIATE.
-- `evidenceSpans` is required, at least one span inside the transcript.
+- `label` ∈ {"EMERGENCY", "INTERMEDIATE", "SCAM"}.
+  Node maps them to A / B / S priorities; low-confidence EMERGENCY (< 0.6) downgrades to INTERMEDIATE (B).
+- `evidenceSpans` required, at least one span inside the transcript.
+
+---
+
+## POST /triage
+
+Request:
+{ "text": "मेरो फेसबुक ह्याक भयो र पैसा काटियो", "location": { "lat": 27.70, "lng": 83.45 } | null }
+
+Response:
+{
+  "caseType": "cyber_fraud",
+  "suggestedCardKey": "cyber_fraud",
+  "suggestedUnitType": "cyber_bureau",
+  "reason": "Online fraud mentioned; Nepal Police policy routes cyber complaints to Cyber Bureau."
+}
+
+Rules:
+- `caseType` and `suggestedCardKey` ∈ {
+    "cyber_fraud", "theft", "domestic_violence",
+    "missing_person", "sexual_offence", "traffic"
+  }
+- `suggestedUnitType` ∈ {
+    "cyber_bureau", "women_children", "mpo", "dpo", "station", "control_room"
+  }
+- NEVER generate rights, section numbers, constitution articles, or legal advice.
+  Node attaches the hand-written legal card and rights bullets.
+- `reason` is a short plain English/Nepali sentence for the UI.
+
+---
+
+## Digit format decision
+
+Store exactly what the citizen said (Devanagari if spoken that way, ASCII if typed).
+Convert at print/display time only.
 
 ---
 
@@ -110,9 +146,4 @@ Expected fields from the sample PDF:
 - witness.name = "हरि भण्डारी"
 - witness.phone = "98XXXXXXXXX"
 
-If /extract returns these with valid spans, integration passes.
-
-## use any format from below
-
-Digit format for `vehicle.number` and phone numbers: Devanagari (लु ३ प ४५६७) or ASCII (Lu 3 Pa 4567)?
-Recommendation: store exactly what the citizen said; convert only at print/display time.
+If `/extract` returns these with valid spans, integration passes.
