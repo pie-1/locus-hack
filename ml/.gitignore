@@ -1,0 +1,7 @@
+Notes.md
+.venv/
+__pycache__/
+*.pyc
+.env
+data/models/
+*.log
