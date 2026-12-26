@@ -72,11 +72,11 @@ export default function Navbar() {
 
           <button
             type="button"
-            onClick={() => setLang(lang === "en" ? "np" : "en")}
+            onClick={() => setLang(lang === "en" ? "np" : lang === "np" ? "mixed" : "en")}
             aria-label="Toggle language"
             className="rounded-full border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-sky-soft"
           >
-            {lang === "en" ? "नेपाली" : "English"}
+            {lang === "en" ? "English" : lang === "np" ? "नेपाली" : "नेपाली + English"}
           </button>
 
           {token ? (
@@ -183,10 +183,10 @@ export default function Navbar() {
 
             <button
               type="button"
-              onClick={() => setLang(lang === "en" ? "np" : "en")}
+              onClick={() => setLang(lang === "en" ? "np" : lang === "np" ? "mixed" : "en")}
               className="self-start rounded-full border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy"
             >
-              {lang === "en" ? "नेपाली" : "English"}
+              {lang === "en" ? "English" : lang === "np" ? "नेपाली" : "नेपाली + English"}
             </button>
           </div>
         </div>

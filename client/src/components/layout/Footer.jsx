@@ -20,8 +20,8 @@ export default function Footer() {
         <div>
           <p className="text-sm font-semibold text-gold">{t("foot_citizens")}</p>
           <ul className="mt-4 space-y-3">
-            <li><Link className={col} to="/citizen">{t("nav_find")}</Link></li>
-            <li><Link className={col} to="/public-response">{t("nav_response")}</Link></li>
+            <li><Link className={col} to="/report">{t("nav_report")}</Link></li>
+            <li><Link className={col} to="/public-response">{t("nav_times")}</Link></li>
           </ul>
         </div>
 
@@ -29,7 +29,7 @@ export default function Footer() {
           <p className="text-sm font-semibold text-gold">{t("foot_officers")}</p>
           <ul className="mt-4 space-y-3">
             <li><Link className={col} to="/login">{t("nav_login")}</Link></li>
-            <li><Link className={col} to="/control">{t("nav_workspace")}</Link></li>
+            <li><Link className={col} to="/control">{t("nav_control")}</Link></li>
           </ul>
         </div>
 

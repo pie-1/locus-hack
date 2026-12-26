@@ -1,34 +1,50 @@
-# Demo Walkthrough
+# PrahariFlow Demonstration Walkthrough
 
-Follow these steps to demonstrate the full PrahariFlow lifecycle.
+This walkthrough demonstrates the end-to-end functionality of PrahariFlow using the provided development demo accounts.
 
-## Scenario: Stolen Motorcycle in Butwal
+## Prerequisites
 
-### 1. Citizen Intake & Triage
-1. Go to `http://localhost:5173/citizen`.
-2. **Switch Language**: Use the selector in the navbar to show **Mixed (नेपाली + English)**.
-3. **Triage**: Type "मेरो मोटरसाइकल चोरी भयो" (My motorcycle was stolen).
-4. **Observe**: The system identifies it as **Theft**, shows the correct legal card, and suggests the local **Police Station**.
+1.  Ensure the application is running (Backend on 4000, AI service on 8000, Frontend on 5173).
+2.  Seed the demo data:
+    ```bash
+    python3 scripts/seed_demo.py
+    ```
 
-### 2. Filing the Complaint
-1. Click **File a Complaint**.
-2. **Step 1 (Incident)**: Enter details:
-   - Type: चोरी (Theft)
-   - Description: "बुटवल-११ बाट मेरो पल्सर मोटरसाइकल चोरी भयो।"
-   - Date: २०८३/०७/०५
-3. **Step 2 (Details)**: Enter "Sita Sharma" and phone "9800000010".
-4. **Step 3 (Location)**: Enter "Butwal-11, Milanchowk".
-5. **Step 4 (Review)**: Verify details and click **Submit**.
-6. **Confirmation**: Note the **Case Number** generated.
+## Scenario: Reporting a Theft in Butwal
 
-### 3. Officer Review & Routing
-1. Log in at `/login` as `officer@demo.local` / `DemoPass123!`.
-2. Open the **Control Room** or **Review** queue.
-3. Find the Butwal theft case.
-4. **Verify Routing**: Note how the system matched the "Butwal" location to the **Butwal Area Police Office** in the directory.
-5. **Update Status**: Approve the case or move it to "In Progress".
+### Step 1: Citizen Filing a Complaint
 
-### 4. Tracking
-1. Switch back to the Citizen view or logout.
-2. Use the **Track Case** feature with the tracking token or case number.
-3. **Observe**: The status is now updated to "Approved" or "In Progress", reflecting the officer's action.
+1.  Open `http://localhost:5173`.
+2.  Login as a citizen:
+    *   Email: `test1@gmail.com`
+    *   Password: `Test1@07s`
+3.  **Language Check:** Click the language selector in the navbar to switch between `English`, `नेपाली`, and `नेपाली + English`. Verify that all UI elements update accordingly.
+4.  Click "File a Complaint" (or the translated equivalent).
+5.  On the "What happened?" page, select "Speak" or type a description (e.g., "My phone was stolen in Butwal").
+6.  Proceed through the guided form:
+    *   Incident location.
+    *   Personal details.
+7.  Submit the complaint.
+8.  **Expected Result:** A confirmation screen appears with a unique **Tracking Number**. Note this number.
+
+### Step 2: Police Officer Review
+
+1.  Sign out of the citizen account.
+2.  Login as a police officer:
+    *   Email: `testofficer@gmail.com`
+    *   Password: `Testofficer1@07s`
+3.  Go to the "Workspace" (My cases).
+4.  The new complaint should appear in the list. Click on it to open the details.
+5.  **Review:**
+    *   Examine the AI-extracted information.
+    *   If information is weak (marked amber), edit the field as necessary.
+    *   Confirm the routing recommendation.
+6.  Click "Approve & sign" to formalize the complaint.
+7.  Click "Send to station" to formally hand off the case if required.
+
+### Step 3: Citizen Status Tracking
+
+1.  Sign out of the officer account.
+2.  Navigate to the "Track Case" page.
+3.  Enter the **Tracking Number** from Step 1.
+4.  **Expected Result:** The status shows updated information (e.g., "Approved" or "Sent to Station") reflecting the officer's actions.

@@ -1,25 +1,33 @@
-# Demo Readiness Audit — PrahariFlow
+# Demo Readiness Audit
 
 ## Current Status
+- Branch: `feat/demo-readiness-i18n-complaint-flow`
+- Architecture: 
+  - Frontend: React/Vite/Tailwind
+  - Backend: Node.js/Express/MongoDB
+  - AI Service: Python/FastAPI
+- Authentication: JWT, bcrypt.
+- Roles: Citizen, Police, Administrative (to be verified).
 
-| Feature | Status | Implementation Details |
-|---|---|---|
-| **Infrastructure** | Done | Docker Compose orchestrates MongoDB, Node API, FastAPI AI, React frontend. |
-| **Language Support** | Not implemented | Currently English-only. |
-| **Complaint Intake** | Placeholder | Button exists but not functional. |
-| **AI Processing** | Partially Done | ASR, Extraction, Triage endpoints exist. Extraction needs pattern refinement. |
-| **Routing** | Partially Done | Keyword-based triage in AI service. Needs DB-backed validation. |
-| **Demo Accounts** | Partially Done | Basic seed data exists. Need dedicated demo roles/credentials. |
-| **Documentation** | In Progress | Audit created. Need demo walkthrough, credentials, feature matrix. |
+## Feature Inventory
 
-## Changes Planned
+| Feature | Status | Backend | Database | Notes |
+|---|---|---|---|---|
+| Citizen Auth | | | | |
+| Police Auth | | | | |
+| Complaint Submission | Broken (Placeholder) | | | Needs full implementation |
+| Police Routing | | | | |
+| Language Support | English only | | | Needs i18n implementation |
+| Demo Accounts | Missing | | | Needs seeding script |
 
-1. **Language**: Implement bilingual (Nepali/English) support using React context.
-2. **Intake Flow**: Connect `CitizenForm.jsx` to backend case submission API.
-3. **Demo Accounts**: Enhance seed script to generate specific demo accounts.
-4. **Routing**: Refine AI service triage to interact with police directory/jurisdiction data via the backend.
-5. **Docs**: Complete all required documentation files.
+## Missing Functionality
+- Full Nepali/English language support.
+- Working "File a Complaint" workflow.
+- Demo account generation.
 
-## Known Limitations
-- AI extraction currently relies on pattern matching; LLM integration is ready for configuration but not fully tuned for Nepali.
-- Routing currently relies on keyword-triage rather than complex geospatial analysis.
+## To-Do
+1. Implement i18n (Nepali/English/Mixed).
+2. Implement complaint submission form.
+3. Create seed script for demo users.
+4. Verify routing.
+5. Update documentation.
