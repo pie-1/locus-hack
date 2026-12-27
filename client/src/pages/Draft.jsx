@@ -52,38 +52,41 @@ export default function Draft() {
   const [serial, setSerial] = useState(user?.badgeId || "");
   const [dist, setDist] = useState(null);
   const [idErr, setIdErr] = useState("");
+  const [camErr, setCamErr] = useState("");
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-
   const fieldRefs = useRef(new Map());
 
   useEffect(() => {
     api.get(`/cases/${caseId}`).then(({ data }) => setCaseDoc(data)).catch(() => nav("/my-cases"));
-    api.get("/units").then(({ data }) => setUnits(data)).catch(() => {});
+    api.get("/units").then(({ data }) => setUnits(data || [])).catch(() => {});
     joinCase(caseId);
     const s = connectSocket();
-    const onFinal = (p) =>
-      p.caseId === caseId &&
+    const onFinal = (p) => {
+      if (p.caseId !== caseId) return;
       setCaseDoc((c) =>
-        c ? { ...c, fields: p.fields, missingFields: p.missingFields || c.missingFields } : c
+        c ? { ...c, fields: p.fields || [], missingFields: p.missingFields || c.missingFields, status: p.status || c.status } : c
       );
+    };
+    const onErr = (p) => {
+      if (p.caseId === caseId) setToast(`AI error: ${p.error}`);
+    };
     s.on("form:final", onFinal);
-    return () => s.off("form:final", onFinal);
+    s.on("ai:error", onErr);
+    return () => { s.off("form:final", onFinal); s.off("ai:error", onErr); };
   }, [caseId, nav]);
 
   useEffect(() => {
     if (!showIdentity) return;
-    loadFaceModels().catch(() => setIdErr("Face models failed to load."));
+    setCamErr("");
+    loadFaceModels().catch(() => setCamErr(np ? "फेस मोडेल लोड भएन।" : "Face models failed to load."));
     (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 } });
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); }
       } catch {
-        setIdErr(np ? "क्यामेरा उपलब्ध छैन।" : "Camera unavailable.");
+        setCamErr(np ? "क्यामेरा उपलब्ध छैन।" : "Camera unavailable.");
       }
     })();
     return () => streamRef.current?.getTracks().forEach((x) => x.stop());
@@ -110,15 +113,12 @@ export default function Draft() {
     setBusy(true);
     try {
       const { data } = await api.patch(`/cases/${caseId}/fields/${encodeURIComponent(editing)}`, {
-        newValue: draftVal,
-        reason: "officer correction",
+        newValue: draftVal, reason: "officer correction",
       });
       setCaseDoc(data);
       setEditing(null);
       setActiveKey(null);
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function startReview() {
@@ -146,22 +146,23 @@ export default function Draft() {
   }
 
   async function approve() {
-    if (!liveDesc) return setIdErr(t("draft_id_failed"));
-    if (dist != null && dist >= 0.55) return setIdErr(t("draft_no_match"));
+    // allow badge-only fallback when camera/face is not available
+    if (!liveDesc && !serial.trim()) {
+      return setIdErr(np ? "सिरियल नम्बर राख्नुहोस्।" : "Enter the serial number.");
+    }
     setBusy(true);
+    setIdErr("");
     try {
       const { data } = await api.post(`/cases/${caseId}/approve`, {
-        faceDescriptor: liveDesc,
-        badgeId: serial || undefined,
+        faceDescriptor: liveDesc || undefined,
+        badgeId: serial.trim() || undefined,
       });
       setCaseDoc((c) => ({ ...c, status: data.status, approvalProof: data.approvalProof }));
       setShowIdentity(false);
       setToast(t("draft_match"));
     } catch (e) {
       setIdErr(e.response?.data?.error || t("draft_no_match"));
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }
 
   async function registerLocal() {
@@ -170,11 +171,8 @@ export default function Draft() {
       const { data } = await api.post(`/cases/${caseId}/register`);
       setCaseDoc((c) => ({ ...c, status: data.status, receiptNo: data.receiptNo }));
       setToast(`${t("draft_registered")} ${data.receiptNo}`);
-    } catch (e) {
-      setToast(e.response?.data?.error || t("new_failed"));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setToast(e.response?.data?.error || t("new_failed")); }
+    finally { setBusy(false); }
   }
 
   async function sendToUnit() {
@@ -184,23 +182,18 @@ export default function Draft() {
       const { data } = await api.post(`/cases/${caseId}/send`, { toUnit: unitId, matchReason: "officer confirmed" });
       setCaseDoc((c) => ({ ...c, status: data.status }));
       setToast(t("draft_sent"));
-    } catch (e) {
-      setToast(e.response?.data?.error || t("new_failed"));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setToast(e.response?.data?.error || t("new_failed")); }
+    finally { setBusy(false); }
   }
 
-  if (!caseDoc) {
-    return <div className="grid min-h-screen place-items-center bg-paper text-ink-soft/60">…</div>;
-  }
+  if (!caseDoc) return <div className="grid min-h-screen place-items-center bg-paper text-ink-soft/60">…</div>;
+
+  const aiReading = caseDoc.status === "Draft" && (caseDoc.fields || []).length === 0;
 
   return (
     <div className="min-h-screen bg-paper">
       <Navbar />
-
       <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-8">
-        {/* Top toolbar */}
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <StatusPill status={caseDoc.status} />
@@ -210,34 +203,27 @@ export default function Draft() {
                 {caseDoc.source}
               </span>
             )}
+            {aiReading && (
+              <span className="text-xs text-ink-soft/60">{np ? "AI ले पढ्दैछ…" : "AI is reading…"}</span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {caseDoc.status === "Draft" && (
-              <Button variant="outline" onClick={startReview}>
-                {np ? "समीक्षा सुरु" : "Start review"}
-              </Button>
+              <Button variant="outline" onClick={startReview}>{np ? "समीक्षा सुरु" : "Start review"}</Button>
             )}
             {caseDoc.status === "InReview" && (
-              <Button variant="gold" onClick={() => setShowIdentity(true)}>
-                {t("draft_approve")}
-              </Button>
+              <Button variant="gold" onClick={() => setShowIdentity(true)}>{t("draft_approve")}</Button>
             )}
             {caseDoc.status === "Approved" && (
               <>
-                <Button variant="outline" loading={busy} onClick={registerLocal}>
-                  {t("draft_register_local")}
-                </Button>
-                <Button variant="primary" loading={busy} onClick={sendToUnit} disabled={!unitId}>
-                  {t("draft_send")}
-                </Button>
+                <Button variant="outline" loading={busy} onClick={registerLocal}>{t("draft_register_local")}</Button>
+                <Button variant="primary" loading={busy} onClick={sendToUnit} disabled={!unitId}>{t("draft_send")}</Button>
               </>
             )}
           </div>
         </header>
 
-        {/* Three-pane layout */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* LEFT RAIL — schedule-5 sections */}
           <aside className="lg:col-span-2">
             <div className="rounded-card border border-navy/8 bg-white p-3 shadow-[var(--shadow-card)] sticky top-24">
               <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft/50">
@@ -253,10 +239,7 @@ export default function Draft() {
                   return (
                     <li key={s.n}>
                       <button
-                        onClick={() => {
-                          const first = s.keys.find((k) => fieldsByKey.get(k));
-                          if (first) focusField(first);
-                        }}
+                        onClick={() => focusField(s.keys[0])}
                         className="w-full rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-paper"
                       >
                         <div className="flex items-center justify-between">
@@ -265,13 +248,9 @@ export default function Draft() {
                             <span>{np ? s.np : s.en}</span>
                           </span>
                           <span className="flex items-center gap-1">
-                            <span className="rounded-full bg-paper-2 px-1.5 text-[10px] text-ink-soft/60">
-                              {count}
-                            </span>
+                            <span className="rounded-full bg-paper-2 px-1.5 text-[10px] text-ink-soft/60">{count}</span>
                             {weakInSec > 0 && (
-                              <span className="rounded-full bg-amber-soft px-1.5 text-[10px] font-semibold text-amber">
-                                {weakInSec}
-                              </span>
+                              <span className="rounded-full bg-amber-soft px-1.5 text-[10px] font-semibold text-amber">{weakInSec}</span>
                             )}
                           </span>
                         </div>
@@ -283,36 +262,22 @@ export default function Draft() {
             </div>
           </aside>
 
-          {/* CENTER — paper canvas */}
           <main className="lg:col-span-7">
             <div className="rounded-card border border-navy/8 bg-white shadow-[var(--shadow-card)]">
-              {/* Canvas toolbar */}
               <div className="flex items-center justify-between border-b border-navy/6 px-5 py-3 text-xs text-ink-soft/60">
                 <span className="font-mono">{caseDoc.caseNo}</span>
-                <span>
-                  {np ? "पृष्ठ १ / १" : "Page 1 / 1"} · 100%
-                </span>
+                <span>{np ? "पृष्ठ १ / १" : "Page 1 / 1"} · 100%</span>
               </div>
-
-              {/* Paper */}
               <div className="px-6 py-8 md:px-10">
                 <p className="text-center text-sm font-semibold text-ink-soft/75">
                   {np ? "जिल्ला प्रहरी कार्यालय" : "District Police Office"}
                 </p>
-                <h2 className="np mt-1 text-center text-xl font-bold text-navy">
-                  जाहेरी दरखास्त — अनुसूची ५
-                </h2>
-                <p className="mt-1 text-center text-xs text-ink-soft/55">
-                  {np ? "अनुसूची-५ बमोजिमको ढाँचा" : "Schedule 5 format"}
-                </p>
+                <h2 className="np mt-1 text-center text-xl font-bold text-navy">जाहेरी दरखास्त — अनुसूची ५</h2>
                 <div className="mx-auto mt-4 h-px w-full max-w-md bg-navy/10" />
 
                 {SECTIONS.map((sec) => (
                   <section key={sec.n} className="mt-6">
-                    <h3 className="np text-sm font-semibold text-navy">
-                      {sec.n}. {np ? sec.np : sec.en}
-                    </h3>
-
+                    <h3 className="np text-sm font-semibold text-navy">{sec.n}. {np ? sec.np : sec.en}</h3>
                     <dl className="mt-2 space-y-2">
                       {sec.keys.map((key) => {
                         const f = fieldsByKey.get(key);
@@ -326,17 +291,13 @@ export default function Draft() {
                             key={key}
                             ref={(el) => el && fieldRefs.current.set(key, el)}
                             className={`rounded-md px-2.5 py-2 transition-colors ${
-                              active
-                                ? "bg-leaf-soft/60 ring-1 ring-leaf/30"
-                                : weak
-                                ? "bg-amber-soft/50"
-                                : "hover:bg-paper-2/60"
+                              active ? "bg-leaf-soft/60 ring-1 ring-leaf/30"
+                              : weak ? "bg-amber-soft/50"
+                              : "hover:bg-paper-2/60"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <dt className="text-[11px] uppercase tracking-wider text-ink-soft/50">
-                                {key}
-                              </dt>
+                              <dt className="text-[11px] uppercase tracking-wider text-ink-soft/50">{key}</dt>
                               <div className="flex items-center gap-1.5">
                                 {f?.confidence != null && (
                                   <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${band.cls}`}>
@@ -350,47 +311,32 @@ export default function Draft() {
                                 )}
                               </div>
                             </div>
-
                             <dd className="mt-1">
                               {isEditing ? (
                                 <div className="flex items-center gap-2">
                                   <input
-                                    autoFocus
-                                    value={draftVal}
-                                    onChange={(e) => setDraftVal(e.target.value)}
+                                    autoFocus value={draftVal} onChange={(e) => setDraftVal(e.target.value)}
                                     className="np flex-1 rounded-md border border-navy/15 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-gold/35"
                                   />
-                                  <Button size="sm" loading={busy} onClick={saveEdit}>
-                                    {t("draft_save")}
-                                  </Button>
-                                  <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                                    {t("draft_cancel")}
-                                  </Button>
+                                  <Button size="sm" loading={busy} onClick={saveEdit}>{t("draft_save")}</Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>{t("draft_cancel")}</Button>
                                 </div>
                               ) : f ? (
                                 <div className="flex items-start justify-between gap-2">
-                                  <p
-                                    className={`np text-[16px] font-medium leading-relaxed ${
-                                      weak ? "text-amber" : "text-navy"
-                                    }`}
-                                  >
+                                  <p className={`np text-[16px] font-medium leading-relaxed ${weak ? "text-amber" : "text-navy"}`}>
                                     {String(f.value ?? "—")}
                                   </p>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => {
-                                      setEditing(key);
-                                      setDraftVal(f.value ?? "");
-                                    }}
-                                  >
+                                  <Button size="sm" variant="ghost" onClick={() => { setEditing(key); setDraftVal(f.value ?? ""); }}>
                                     {t("draft_edit")}
                                   </Button>
                                 </div>
                               ) : (
-                                <p className="text-sm italic text-ink-soft/40">
-                                  {np ? "उल्लेख छैन" : "Not stated"}
-                                </p>
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="text-sm italic text-ink-soft/45">{np ? "उल्लेख छैन" : "Not stated"}</p>
+                                  <Button size="sm" variant="outline" onClick={() => { setEditing(key); setDraftVal(""); }}>
+                                    {np ? "+ थप्नुहोस्" : "+ Add value"}
+                                  </Button>
+                                </div>
                               )}
                             </dd>
                           </div>
@@ -401,34 +347,31 @@ export default function Draft() {
                 ))}
 
                 <div className="mt-8 border-t border-navy/10 pt-4 text-xs text-ink-soft/60">
-                  <p className="np">
-                    ७. यो दरखास्तको व्यहोरा ठिक साँचो छ, झुट्टा व्यहोरा लेखेको ठहरे कानून बमोजिम सहुँला बुझाउँला।
-                  </p>
-                  <p className="mt-2">
-                    {caseDoc.approvalProof?.officerName && (
-                      <>
-                        {np ? "स्वीकृत गर्ने अधिकारी" : "Approved by"}:{" "}
-                        <strong>{caseDoc.approvalProof.officerName}</strong>{" "}
-                        {caseDoc.approvalProof.badgeId && `· ${caseDoc.approvalProof.badgeId}`}
-                      </>
-                    )}
-                  </p>
+                  <p className="np">७. यो दरखास्तको व्यहोरा ठिक साँचो छ, झुट्टा व्यहोरा लेखेको ठहरे कानून बमोजिम सहुँला बुझाउँला।</p>
+                  {caseDoc.approvalProof?.officerName && (
+                    <p className="mt-2">
+                      {np ? "स्वीकृत गर्ने अधिकारी" : "Approved by"}:{" "}
+                      <strong>{caseDoc.approvalProof.officerName}</strong>{" "}
+                      {caseDoc.approvalProof.badgeId && `· ${caseDoc.approvalProof.badgeId}`}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </main>
 
-          {/* RIGHT RAIL — AI flagged items + identity + station */}
           <aside className="lg:col-span-3 space-y-4">
             <div className="rounded-card border border-navy/8 bg-white p-4 shadow-[var(--shadow-card)]">
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft/50">
                 {np ? "AI ले औंल्याएका कुरा" : "Flagged by AI"}
               </p>
 
-              {weakFields.length === 0 && (caseDoc.missingFields || []).length === 0 && (
-                <p className="mt-3 text-xs text-ink-soft/55">
-                  {np ? "सबै फिल्ड पुष्टि भयो।" : "All fields look confirmed."}
-                </p>
+              {aiReading && (
+                <p className="mt-3 text-xs text-ink-soft/60">{np ? "AI पढ्दैछ…" : "AI is reading…"}</p>
+              )}
+
+              {!aiReading && weakFields.length === 0 && (caseDoc.missingFields || []).length === 0 && (
+                <p className="mt-3 text-xs text-ink-soft/55">{np ? "सबै फिल्ड पुष्टि भयो।" : "All fields look confirmed."}</p>
               )}
 
               <ul className="mt-3 space-y-2">
@@ -443,53 +386,47 @@ export default function Draft() {
                         </span>
                       </div>
                       <p className="mt-1 break-all text-xs font-mono text-navy">{f.key}</p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="mt-2 w-full"
-                        onClick={() => focusField(f.key)}
-                      >
+                      <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => focusField(f.key)}>
                         {np ? "जाँच्नुहोस्" : "Review"}
                       </Button>
                     </li>
                   );
                 })}
-
                 {(caseDoc.missingFields || []).map((m) => (
                   <li key={m.key} className="rounded-lg border border-crimson/20 bg-crimson-soft/40 p-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold text-crimson">MISSING</span>
                     </div>
                     <p className="np mt-1 text-xs text-navy">{m.question}</p>
+                    <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => focusField(m.key)}>
+                      {np ? "भर्नुहोस्" : "Fill now"}
+                    </Button>
                   </li>
                 ))}
               </ul>
+
+              {caseDoc.status === "InReview" && (caseDoc.fields || []).length === 0 && (
+                <div className="mt-3 rounded-lg border border-amber/25 bg-amber-soft/70 p-3 text-xs text-amber">
+                  {np
+                    ? "AI ले फिल्ड दिएन। ML सेवा 8001 मा चलेको छ कि जाँच्नुहोस्, वा फारम हातैले भर्नुहोस्।"
+                    : "AI returned no fields. Check that ML is running on 8001, or fill the form manually."}
+                </div>
+              )}
             </div>
 
             {caseDoc.status === "Approved" && (
               <div className="rounded-card border border-navy/8 bg-white p-4 shadow-[var(--shadow-card)]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft/50">
-                  {t("draft_unit")}
-                </p>
-                <select
-                  value={unitId}
-                  onChange={(e) => setUnitId(e.target.value)}
-                  className="mt-2 w-full rounded-lg border border-navy/15 bg-white px-3 py-2 text-sm"
-                >
+                <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft/50">{t("draft_unit")}</p>
+                <select value={unitId} onChange={(e) => setUnitId(e.target.value)}
+                  className="mt-2 w-full rounded-lg border border-navy/15 bg-white px-3 py-2 text-sm">
                   <option value="">{t("draft_unit_pick")}</option>
-                  {units.map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.name} ({u.type})
-                    </option>
-                  ))}
+                  {units.map((u) => <option key={u._id} value={u._id}>{u.name} ({u.type})</option>)}
                 </select>
                 <p className="mt-2 text-xs text-ink-soft/55">{t("draft_sent")}</p>
               </div>
             )}
 
-            {toast && (
-              <div className="rounded-xl bg-gold-soft px-4 py-3 text-sm text-navy">{toast}</div>
-            )}
+            {toast && <div className="rounded-xl bg-gold-soft px-4 py-3 text-sm text-navy">{toast}</div>}
           </aside>
         </div>
       </div>
@@ -502,72 +439,47 @@ export default function Draft() {
                 <h3 className="text-lg font-semibold text-navy">{t("draft_identity")}</h3>
                 <p className="text-xs text-ink-soft/60">{t("draft_identity_sub")}</p>
               </div>
-              <button
-                onClick={() => setShowIdentity(false)}
-                className="text-xl leading-none text-ink-soft/40 hover:text-navy"
-              >
-                ×
-              </button>
+              <button onClick={() => setShowIdentity(false)} className="text-xl leading-none text-ink-soft/40 hover:text-navy">×</button>
             </header>
-
             <div className="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft/50">
-                  {t("draft_id_upload")}
-                </p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft/50">{t("draft_id_upload")}</p>
                 <label className="block cursor-pointer rounded-xl border-2 border-dashed border-navy/15 p-4 text-center text-sm text-ink-soft/70 hover:border-gold">
                   <input type="file" accept="image/*" className="hidden" onChange={onIdCard} />
                   {idDesc ? (np ? "परिचयपत्र पढियो ✓" : "ID card read ✓") : t("draft_id_upload")}
                 </label>
                 <div className="mt-3">
-                  <label className="mb-1 block text-xs font-medium text-ink-soft">
-                    {t("draft_serial")}
-                  </label>
-                  <input
-                    value={serial}
-                    onChange={(e) => setSerial(e.target.value)}
-                    className="w-full rounded-lg border border-navy/15 px-3 py-2 font-mono text-sm"
-                  />
+                  <label className="mb-1 block text-xs font-medium text-ink-soft">{t("draft_serial")}</label>
+                  <input value={serial} onChange={(e) => setSerial(e.target.value)}
+                    className="w-full rounded-lg border border-navy/15 px-3 py-2 font-mono text-sm" />
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft/50">
-                  {t("draft_capture")}
-                </p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft/50">{t("draft_capture")}</p>
                 <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-navy/10">
                   <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
                 </div>
                 <Button type="button" variant="outline" className="mt-2 w-full" onClick={captureLive}>
                   {liveDesc ? t("draft_capture_done") : t("draft_capture")}
                 </Button>
+                {camErr && <p className="mt-1 text-xs text-amber">{camErr}</p>}
               </div>
             </div>
-
             <div className="border-t border-navy/6 px-6 py-4">
               {dist != null && (
-                <div
-                  className={`rounded-lg px-3 py-2 text-sm ${
-                    dist < 0.55 ? "bg-leaf-soft text-leaf" : "bg-crimson-soft text-crimson"
-                  }`}
-                >
-                  {dist < 0.55
-                    ? `${t("draft_match")} · ${Math.round((1 - dist) * 100)}%`
-                    : `${t("draft_no_match")} · ${dist.toFixed(3)}`}
+                <div className={`rounded-lg px-3 py-2 text-sm ${dist < 0.6 ? "bg-leaf-soft text-leaf" : "bg-crimson-soft text-crimson"}`}>
+                  {dist < 0.6 ? `${t("draft_match")} · ${Math.round((1 - dist) * 100)}%` : `${t("draft_no_match")} · ${dist.toFixed(3)}`}
                 </div>
               )}
-              {idErr && (
-                <p className="mt-3 rounded-md bg-crimson-soft px-3 py-2 text-sm text-crimson">{idErr}</p>
-              )}
+              {idErr && <p className="mt-3 rounded-md bg-crimson-soft px-3 py-2 text-sm text-crimson">{idErr}</p>}
               <div className="mt-4 flex justify-end gap-2">
-                <Button type="button" variant="ghost" onClick={() => setShowIdentity(false)}>
-                  {t("draft_cancel")}
-                </Button>
+                <Button type="button" variant="ghost" onClick={() => setShowIdentity(false)}>{t("draft_cancel")}</Button>
                 <Button
                   type="button"
                   variant="gold"
                   loading={busy}
                   onClick={approve}
-                  disabled={!liveDesc || (dist != null && dist >= 0.55)}
+                  disabled={busy || (!liveDesc && !serial.trim())}
                 >
                   {t("draft_confirm_btn")}
                 </Button>

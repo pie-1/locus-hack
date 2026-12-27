@@ -1,12 +1,21 @@
 import os
 import re
+import logging
 from faster_whisper import WhisperModel
 from app.config import config
 
-_model = None
+logger = logging.getLogger("hp.asr")
 
-# Any non-target script (Tamil, Kannada, Hangul, etc.) means the segment is noise.
+_model = None
 _OTHER_SCRIPT_RE = re.compile(r"[\u0B80-\u0BFF\u0C00-\u0C7F\uAC00-\uD7AF]")
+
+# Prompt that nudges the model to output Devanagari (not romanized).
+DEVANAGARI_PROMPT = (
+    "यो नेपाली प्रहरी जाहेरी हो। नेपाली देवनागरी लिपिमा मात्र लेख्नुहोस्। "
+    "उदाहरण: मेरो नाम सीता शर्मा हो। मोटरसाइकल नम्बर लु ३ प ४५६७। "
+    "मिति २०८३/०७/०५। राति ९:३० बजे। क्षति रु. १,८०,०००।"
+)
+
 
 def get_model():
     global _model
@@ -31,7 +40,6 @@ def _is_noise(text: str, no_speech_prob: float = None) -> bool:
         return True
     if no_speech_prob is not None and no_speech_prob > 0.6 and len(text.strip()) < 15:
         return True
-    # Pure punctuation / symbols
     if not re.search(r"[\u0900-\u097F\u0041-\u007A\u0030-\u0039]", text):
         return True
     return False
@@ -48,13 +56,14 @@ def transcribe_file(audio_path: str, language: str = "ne"):
         task="transcribe",
         vad_filter=True,
         condition_on_previous_text=False,
+        initial_prompt=DEVANAGARI_PROMPT,
+        temperature=0.0,
     )
 
     out = []
     for s in segments:
         text = (s.text or "").strip()
-        no_speech = getattr(s, "no_speech_prob", None)
-        if _is_noise(text, no_speech):
+        if _is_noise(text, getattr(s, "no_speech_prob", None)):
             continue
         conf = max(0.0, min(1.0, 1.0 + (s.avg_logprob / 10.0)))
         out.append({
@@ -65,4 +74,5 @@ def transcribe_file(audio_path: str, language: str = "ne"):
         })
 
     full_text = " ".join(x["text"] for x in out)
+    logger.info(f"[asr] segments={len(out)} chars={len(full_text)}")
     return full_text, out

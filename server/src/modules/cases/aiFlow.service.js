@@ -28,9 +28,24 @@ function sanitizeFields(fields, durationSec) {
 const CLASS_MAP = { EMERGENCY: "A", INTERMEDIATE: "B", SCAM: "S" };
 
 async function runFinalAI({ caseId, audioPath, durationSec, actorId, actorRole }) {
+  console.log(`[aiFlow] start case=${caseId} audio=${audioPath}`);
+
   const transcript = await ai.transcribe({ audioPath, partial: false });
+  console.log(`[aiFlow] transcribe ok segments=${(transcript.segments || []).length}`);
+
+  if (!transcript.segments || transcript.segments.length === 0) {
+    throw new Error("No speech detected in audio");
+  }
+
   const extracted = await ai.extract({ segments: transcript.segments });
-  const callClass = await ai.classify({ segments: transcript.segments });
+  console.log(`[aiFlow] extract ok fields=${(extracted.fields || []).length} missing=${(extracted.missingFields || []).length}`);
+
+  let callClass = null;
+  try {
+    callClass = await ai.classify({ segments: transcript.segments });
+  } catch (e) {
+    console.warn("[aiFlow] classify skipped:", e.message);
+  }
 
   const caseDoc = await Case.findById(caseId);
   if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
@@ -38,58 +53,20 @@ async function runFinalAI({ caseId, audioPath, durationSec, actorId, actorRole }
   caseDoc.fields = sanitizeFields(extracted.fields, durationSec);
   caseDoc.missingFields = extracted.missingFields || [];
   if (extracted.suggestedFormType) caseDoc.formType = extracted.suggestedFormType;
-
-  if (callClass?.label) {
-    const mapped = CLASS_MAP[callClass.label] || "C";
-    caseDoc.priority = mapped;
-    caseDoc.callClass = callClass.label;
-  }
-
-  await caseDoc.save();
-
-  await writeAudit({
-    actor: actorId, actorRole, action: "AI_EXTRACTED", caseId: caseDoc._id,
-    payload: { fieldCount: caseDoc.fields.length, missingCount: caseDoc.missingFields.length, priority: caseDoc.priority },
-  });
-
-  emitToCase(String(caseDoc._id), "form:final", {
-    caseId: String(caseDoc._id),
-    fields: caseDoc.fields,
-    missingFields: caseDoc.missingFields,
-    priority: caseDoc.priority,
-  });
-  if (callClass?.label) {
-    emitToCase(String(caseDoc._id), "call:classified", {
-      caseId: String(caseDoc._id),
-      label: caseDoc.callClass,
-      severity: caseDoc.priority,
-      confidence: callClass.confidence,
-      evidenceSpans: callClass.evidenceSpans || [],
-    });
-  }
-  return { caseDoc, transcript, callClass };
-}
-
-async function runPdfExtraction({ caseId, pdfPath, actorId, actorRole }) {
-  const out = await ai.extractPdf({ pdfPath });
-  const caseDoc = await Case.findById(caseId);
-  if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
-
-  caseDoc.fields = sanitizeFields(out.fields || [], 0);
-  caseDoc.missingFields = out.missingFields || [];
-
-  if (out.caseType) caseDoc.incident.type = out.caseType;
+  if (callClass?.label) caseDoc.priority = CLASS_MAP[callClass.label] || "C";
+  if (caseDoc.status === "Draft") caseDoc.status = "InReview";
 
   await caseDoc.save();
 
   await writeAudit({
     actor: actorId,
     actorRole,
-    action: "AI_EXTRACTED_PDF",
+    action: "AI_EXTRACTED",
     caseId: caseDoc._id,
     payload: {
       fieldCount: caseDoc.fields.length,
       missingCount: caseDoc.missingFields.length,
+      priority: caseDoc.priority,
     },
   });
 
@@ -98,8 +75,55 @@ async function runPdfExtraction({ caseId, pdfPath, actorId, actorRole }) {
     fields: caseDoc.fields,
     missingFields: caseDoc.missingFields,
     priority: caseDoc.priority,
+    status: caseDoc.status,
   });
 
+  if (callClass?.label) {
+    emitToCase(String(caseDoc._id), "call:classified", {
+      caseId: String(caseDoc._id),
+      label: callClass.label,
+      severity: caseDoc.priority,
+      confidence: callClass.confidence,
+      evidenceSpans: callClass.evidenceSpans || [],
+    });
+  }
+
+  console.log(`[aiFlow] done case=${caseId} fields=${caseDoc.fields.length}`);
+  return { caseDoc, transcript, callClass };
+}
+
+async function runPdfExtraction({ caseId, pdfPath, actorId, actorRole }) {
+  console.log(`[aiFlow:pdf] start case=${caseId} pdf=${pdfPath}`);
+  const out = await ai.extractPdf({ pdfPath });
+  console.log(`[aiFlow:pdf] extract ok fields=${(out.fields || []).length} missing=${(out.missingFields || []).length}`);
+
+  const caseDoc = await Case.findById(caseId);
+  if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
+
+  caseDoc.fields = sanitizeFields(out.fields, 0);
+  caseDoc.missingFields = out.missingFields || [];
+  if (out.caseType) caseDoc.incident.type = out.caseType;
+  if (caseDoc.status === "Draft") caseDoc.status = "InReview";
+
+  await caseDoc.save();
+
+  await writeAudit({
+    actor: actorId,
+    actorRole,
+    action: "AI_EXTRACTED_PDF",
+    caseId: caseDoc._id,
+    payload: { fieldCount: caseDoc.fields.length, missingCount: caseDoc.missingFields.length },
+  });
+
+  emitToCase(String(caseDoc._id), "form:final", {
+    caseId: String(caseDoc._id),
+    fields: caseDoc.fields,
+    missingFields: caseDoc.missingFields,
+    priority: caseDoc.priority,
+    status: caseDoc.status,
+  });
+
+  console.log(`[aiFlow:pdf] done case=${caseId} fields=${caseDoc.fields.length}`);
   return { caseDoc, out };
 }
 

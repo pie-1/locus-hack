@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
 const Case = require("../../models/Case");
-const { runPdfExtraction } = require("./aiFlow.service");
 const AuditEvent = require("../../models/AuditEvent");
 const env = require("../../config/env");
 const { requireAuth, requireRole } = require("../../middleware/auth");
@@ -14,16 +13,22 @@ const {
   startReview,
   approveCase,
   sendCase,
+  registerLocally,
 } = require("./cases.service");
-const { runFinalAI } = require("./aiFlow.service");
+const { runFinalAI, runPdfExtraction } = require("./aiFlow.service");
 const { upload } = require("./upload.middleware");
+const { emitToCase } = require("../../sockets");
 
 const router = express.Router();
+
+const STAFF = ["calltaker", "officer", "supervisor", "department", "admin"];
 
 router.post("/public", async (req, res, next) => {
   try {
     let createdBy = null;
-    const token = req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : null;
+    const token = req.headers.authorization?.startsWith("Bearer ")
+      ? req.headers.authorization.slice(7)
+      : null;
     if (token) {
       try {
         const payload = jwt.verify(token, env.JWT_SECRET);
@@ -49,7 +54,7 @@ router.post("/public", async (req, res, next) => {
   }
 });
 
-router.post("/", requireAuth, requireRole("calltaker", "officer", "supervisor", "admin"), async (req, res, next) => {
+router.post("/", requireAuth, requireRole(...STAFF), async (req, res, next) => {
   try {
     const caseDoc = await createCase({
       source: req.body.source || "call",
@@ -86,13 +91,6 @@ router.get("/", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/:id/register", requireAuth, requireRole("officer", "department", "supervisor"), async (req, res, next) => {
-  try {
-    const caseDoc = await registerLocally({ caseId: req.params.id, actorId: req.user.id, actorRole: req.user.role });
-    res.json({ caseId: caseDoc._id, status: caseDoc.status, receiptNo: caseDoc.receiptNo });
-  } catch (e) { next(e); }
-});
-
 router.get("/:id", requireAuth, async (req, res, next) => {
   try {
     const caseDoc = await getCaseById(req.params.id);
@@ -111,70 +109,116 @@ router.get("/:id/audio-file", requireAuth, async (req, res) => {
   res.sendFile(path.join(dir, files[0]));
 });
 
-router.patch("/:id/fields/:key", requireAuth, requireRole("officer", "supervisor", "admin"), async (req, res, next) => {
-  try {
-    const updated = await editField({
-      caseId: req.params.id,
-      key: req.params.key,
-      newValue: req.body.newValue,
-      actorId: req.user.id,
-      actorRole: req.user.role,
-      reason: req.body.reason || null,
-    });
-    res.json(updated);
-  } catch (e) {
-    next(e);
+router.patch(
+  "/:id/fields/:key",
+  requireAuth,
+  requireRole(...STAFF),
+  async (req, res, next) => {
+    try {
+      const updated = await editField({
+        caseId: req.params.id,
+        key: req.params.key,
+        newValue: req.body.newValue,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        reason: req.body.reason || null,
+      });
+      res.json(updated);
+    } catch (e) {
+      next(e);
+    }
   }
-});
+);
 
-router.post("/:id/review", requireAuth, requireRole("officer", "supervisor"), async (req, res, next) => {
-  try {
-    const caseDoc = await startReview({ caseId: req.params.id, actorId: req.user.id, actorRole: req.user.role });
-    res.json({ caseId: caseDoc._id, status: caseDoc.status });
-  } catch (e) {
-    next(e);
+router.post(
+  "/:id/review",
+  requireAuth,
+  requireRole(...STAFF),
+  async (req, res, next) => {
+    try {
+      const caseDoc = await startReview({
+        caseId: req.params.id,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+      });
+      res.json({ caseId: caseDoc._id, status: caseDoc.status });
+    } catch (e) {
+      next(e);
+    }
   }
-});
+);
 
-router.post("/:id/approve", requireAuth, requireRole("officer"), async (req, res, next) => {
-  try {
-    const caseDoc = await approveCase({
-      caseId: req.params.id,
-      actorId: req.user.id,
-      actorRole: req.user.role,
-      faceDescriptor: req.body.faceDescriptor,
-      badgeId: req.body.badgeId,
-    });
-    res.json({ caseId: caseDoc._id, status: caseDoc.status, approvalProof: caseDoc.approvalProof });
-  } catch (e) {
-    next(e);
+router.post(
+  "/:id/approve",
+  requireAuth,
+  requireRole(...STAFF),
+  async (req, res, next) => {
+    try {
+      const caseDoc = await approveCase({
+        caseId: req.params.id,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+        faceDescriptor: req.body.faceDescriptor,
+        badgeId: req.body.badgeId,
+      });
+      res.json({
+        caseId: caseDoc._id,
+        status: caseDoc.status,
+        approvalProof: caseDoc.approvalProof,
+      });
+    } catch (e) {
+      next(e);
+    }
   }
-});
+);
 
-router.post("/:id/send", requireAuth, requireRole("officer", "supervisor"), async (req, res, next) => {
-  try {
-    const { caseDoc, handoff } = await sendCase({
-      caseId: req.params.id,
-      toUnit: req.body.toUnit,
-      matchReason: req.body.matchReason || null,
-      actorId: req.user.id,
-      actorRole: req.user.role,
-    });
-    res.json({
-      caseId: caseDoc._id,
-      status: caseDoc.status,
-      handoffId: handoff._id,
-      dueAt: handoff.dueAt,
-    });
-  } catch (e) {
-    next(e);
+router.post(
+  "/:id/register",
+  requireAuth,
+  requireRole(...STAFF),
+  async (req, res, next) => {
+    try {
+      const caseDoc = await registerLocally({
+        caseId: req.params.id,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+      });
+      res.json({ caseId: caseDoc._id, status: caseDoc.status, receiptNo: caseDoc.receiptNo });
+    } catch (e) {
+      next(e);
+    }
   }
-});
+);
+
+router.post(
+  "/:id/send",
+  requireAuth,
+  requireRole(...STAFF),
+  async (req, res, next) => {
+    try {
+      const { caseDoc, handoff } = await sendCase({
+        caseId: req.params.id,
+        toUnit: req.body.toUnit,
+        matchReason: req.body.matchReason || null,
+        actorId: req.user.id,
+        actorRole: req.user.role,
+      });
+      res.json({
+        caseId: caseDoc._id,
+        status: caseDoc.status,
+        handoffId: handoff._id,
+        dueAt: handoff.dueAt,
+      });
+    } catch (e) {
+      next(e);
+    }
+  }
+);
 
 router.post(
   "/:id/audio",
   requireAuth,
-  requireRole("calltaker", "officer", "supervisor"),
+  requireRole(...STAFF),
   upload.single("audio"),
   async (req, res, next) => {
     try {
@@ -182,13 +226,21 @@ router.post(
       const caseDoc = await Case.findById(req.params.id);
       if (!caseDoc) return res.status(404).json({ error: "Case not found" });
 
+      const durationSec = Number(req.body.durationSec || 60);
+
       runFinalAI({
         caseId: caseDoc._id,
         audioPath: req.file.path,
-        durationSec: Number(req.body.durationSec || 60),
+        durationSec,
         actorId: req.user.id,
         actorRole: req.user.role,
-      }).catch((e) => console.error("[aiFlow] error:", e.message));
+      }).catch((e) => {
+        console.error("[aiFlow] error:", e.message);
+        emitToCase(String(caseDoc._id), "ai:error", {
+          caseId: String(caseDoc._id),
+          error: e.message,
+        });
+      });
 
       res.status(202).json({
         caseId: String(caseDoc._id),
@@ -204,7 +256,7 @@ router.post(
 router.post(
   "/:id/pdf",
   requireAuth,
-  requireRole("calltaker", "officer", "supervisor", "admin"),
+  requireRole(...STAFF),
   upload.single("pdf"),
   async (req, res, next) => {
     try {
@@ -217,13 +269,18 @@ router.post(
         pdfPath: req.file.path,
         actorId: req.user.id,
         actorRole: req.user.role,
-      }).catch((e) => console.error("[aiFlow:pdf] error:", e.message));
+      }).catch((e) => {
+        console.error("[aiFlow:pdf] error:", e.message);
+        emitToCase(String(caseDoc._id), "ai:error", {
+          caseId: String(caseDoc._id),
+          error: e.message,
+        });
+      });
 
       res.status(202).json({
         caseId: String(caseDoc._id),
         storedAs: path.basename(req.file.path),
         status: "processing",
-        socketEvent: "form:final",
       });
     } catch (e) {
       next(e);
