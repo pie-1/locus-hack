@@ -12,7 +12,8 @@ function heuristicCaseType(text = "") {
   if (/(missing|lost|हरायो|बेपत्ता|हराएको)/.test(t)) return "missing_person";
   if (/(rape|assault|यौन)/.test(t)) return "sexual_offence";
   if (/(accident|traffic|license|लाइसेन्स|दुर्घटना|सवारी)/.test(t)) return "traffic";
-  return "theft";
+  // Removed: return "theft" — default to UNCLASSIFIED to force manual review
+  return "unclassified";
 }
 
 async function triage({ text, location }) {

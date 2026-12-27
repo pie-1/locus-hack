@@ -186,6 +186,7 @@ router.post(
         caseId: caseDoc._id,
         audioPath: req.file.path,
         durationSec: Number(req.body.durationSec || 60),
+        lang: req.body.lang || "np",
         actorId: req.user.id,
         actorRole: req.user.role,
       }).catch((e) => console.error("[aiFlow] error:", e.message));

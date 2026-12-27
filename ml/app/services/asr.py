@@ -37,7 +37,7 @@ def _is_noise(text: str, no_speech_prob: float = None) -> bool:
     return False
 
 
-def transcribe_file(audio_path: str, language: str = "ne"):
+def transcribe_file(audio_path: str, language: str = None):
     if not os.path.exists(audio_path):
         raise FileNotFoundError(audio_path)
 

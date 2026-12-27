@@ -54,6 +54,19 @@ const caseSchema = new mongoose.Schema(
 
     fields: { type: [fieldSchema], default: [] },
     missingFields: [{ key: { type: String }, question: { type: String } }],
+    transcript: {
+      originalText: String,
+      translatedText: String,
+      detectedLanguage: String,
+      targetLanguage: String,
+    },
+    classification: {
+      caseType: String,
+      confidence: Number,
+      summary: String,
+      reason: String,
+      reviewRequired: Boolean,
+    },
 
     formType: { type: String, default: "Schedule5" },
     legalCardId: { type: mongoose.Schema.Types.ObjectId, ref: "LegalCard", default: null },

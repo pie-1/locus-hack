@@ -46,18 +46,105 @@ async function editField({ caseId, key, newValue, actorId, actorRole, reason = n
   const caseDoc = await Case.findById(caseId);
   if (!caseDoc) throw Object.assign(new Error("Case not found"), { status: 404 });
   let field = caseDoc.fields.find((f) => f.key === key);
+
+  // Track previous state for recalculation
+  const prevValue = field ? field.value : null;
+  const prevConfirmedBy = field ? field.confirmedBy : null;
+  const prevConfirmedAt = field ? field.confirmedAt : null;
+  const prevNeedsConfirmation = field ? field.needsConfirmation : true;
+
   if (!field) {
-    caseDoc.fields.push({ key, value: newValue, confirmedBy: actorId, confirmedAt: new Date() });
+    // New field being added
+    caseDoc.fields.push({ key, value: newValue, corrections: [] });
+    field = caseDoc.fields[caseDoc.fields.length - 1];
+    // New field is initially unconfirmed unless it has a value
+    field.confirmedBy = null;
+    field.confirmedAt = null;
+    field.needsConfirmation = !newValue || newValue === "Not stated";
   } else {
+    // Existing field being edited
     field.corrections.push({ oldValue: field.value, newValue, editedBy: actorId, editedAt: new Date(), reason });
     field.value = newValue;
-    field.confirmedBy = actorId;
-    field.confirmedAt = new Date();
-    field.needsConfirmation = false;
+    field.editedBy = actorId;
+    field.editedAt = new Date();
+    if (reason) field.reason = reason;
+
+    // Update confirmation status based on new value
+    // Empty/null values cannot be complete or verified
+    // 'Not stated' cannot be verified
+    if (!newValue || newValue === "Not stated" || newValue === null) {
+      field.confirmedBy = null;
+      field.confirmedAt = null;
+      field.needsConfirmation = true;
+    } else {
+      // Has a value - marked as needing confirmation only if not already confirmed by an officer
+      if (!field.confirmedBy || field.confirmedBy.toString() !== actorId.toString()) {
+        field.confirmedBy = actorId;
+        field.confirmedAt = new Date();
+      }
+      field.needsConfirmation = false;
+    }
   }
+
   await caseDoc.save();
+
+  // Recalculate missing-field flags and overall case status
+  await recalculateCaseStatus(caseDoc._id);
+
   await writeAudit({ actor: actorId, actorRole, action: "FIELD_EDITED", caseId: caseDoc._id, payload: { key, newValue } });
   return caseDoc;
+}
+
+// Recalculate missing-field flags and case status after field changes
+async function recalculateCaseStatus(caseId) {
+  const Case = require("../../models/Case");
+  const caseDoc = await Case.findById(caseId);
+  if (!caseDoc) return;
+
+  // Recalculate missingFields based on current fields
+  const missing = [];
+  const present = new Set();
+
+  caseDoc.fields.forEach((field) => {
+    if (field.value && field.value !== null && field.value !== "Not stated") {
+      present.add(field.key);
+    }
+  });
+
+  // Required Schedule 5 fields that should be tracked
+  const requiredFields = [
+    "complainant.name",
+    "complainant.phone",
+    "accused.name",
+    "accused.address",
+    "incident.type",
+    "incident.placeText",
+    "incident.bsDate",
+    "incident.timeText"
+  ];
+
+  requiredFields.forEach((key) => {
+    if (!present.has(key)) {
+      missing.push({ key, question: getMissingFieldQuestion(key) });
+    }
+  });
+
+  caseDoc.missingFields = missing;
+  await caseDoc.save();
+}
+
+function getMissingFieldQuestion(key) {
+  const questions = {
+    "complainant.name": "कसूर गर्ने व्यक्तिको नाम वा हुलिया के हो?",
+    "complainant.phone": "नागरिकको फोन नम्बर के हो?",
+    "accused.name": "कसूर गर्ने व्यक्तिको नाम वा हुलिया के हो?",
+    "accused.address": "कसूर गर्ने व्यक्तिको ठेगाना के हो?",
+    "incident.type": "घटना को प्रकार के हो?",
+    "incident.placeText": "घनना को ठिकाना के हो?",
+    "incident.bsDate": "घटनाको भगत वा दिनांक के हो?",
+    "incident.timeText": "घटनाको समय के हो?"
+  };
+  return questions[key] || "सुचारु जानकारी के हो?";
 }
 
 async function startReview({ caseId, actorId, actorRole }) {

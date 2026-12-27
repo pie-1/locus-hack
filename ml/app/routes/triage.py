@@ -29,8 +29,8 @@ def triage(req: TriageReq):
                 "reason": reason,
             }
     return {
-        "caseType": "theft",
-        "suggestedCardKey": "theft",
+        "caseType": "unclassified",
+        "suggestedCardKey": "unclassified",
         "suggestedUnitType": "station",
-        "reason": "थप विवरण आवश्यक छ।",
+        "reason": "उपलब्ध विवरणमा घटना का प्रकार निर्धारित गर्न नसकिने छ।",
     }

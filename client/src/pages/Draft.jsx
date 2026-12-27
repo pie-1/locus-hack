@@ -13,6 +13,84 @@ import {
   faceDistance,
 } from "../lib/face";
 
+const CATEGORY_LABELS = {
+  cyber_fraud: ["Online / cyber fraud", "अनलाइन / साइबर ठगी"],
+  theft: ["Theft", "चोरी"],
+  burglary: ["Burglary", "घरफोडी"],
+  robbery: ["Robbery", "लुटपाट"],
+  domestic_violence: ["Domestic violence", "घरेलु हिंसा"],
+  missing_person: ["Missing person", "बेपत्ता व्यक्ति"],
+  sexual_offence: ["Sexual offence", "यौन अपराध"],
+  traffic: ["Traffic incident", "सवारी / ट्राफिक घटना"],
+  traffic_accident: ["Traffic accident", "सवारी दुर्घटना"],
+  physical_assault: ["Physical assault", "कुटपिट / आक्रमण"],
+  threat: ["Threat / intimidation", "धम्की / त्रास"],
+  property_damage: ["Property damage", "सम्पत्ति क्षति"],
+  lost_property: ["Lost property", "हराएको सम्पत्ति"],
+  unclassified: ["Unclassified", "वर्गीकरण हुन बाँकी"],
+  other: ["Other", "अन्य"],
+};
+
+function categoryLabel(key, nepali) {
+  const labels = CATEGORY_LABELS[key];
+  return labels ? labels[nepali ? 1 : 0] : key || (nepali ? "अनिश्चित" : "Uncertain");
+}
+
+const FIELD_LABELS = {
+  "complainant.name": ["Complainant name", "जाहेरी दिने व्यक्तिको नाम"],
+  "complainant.address": ["Complainant address", "जाहेरी दिने व्यक्तिको ठेगाना"],
+  "complainant.phone": ["Complainant phone", "जाहेरी दिने व्यक्तिको फोन"],
+  "incident.type": ["Complaint type", "मुद्दाको प्रकार"],
+  "accused.name": ["Accused name", "आरोपित व्यक्तिको नाम"],
+  "accused.address": ["Accused address", "आरोपित व्यक्तिको ठेगाना"],
+  "accused.parentName": ["Accused parent/guardian", "आरोपितको बाबु/आमाको नाम"],
+  "accused.description": ["Accused description", "आरोपित व्यक्तिको हुलिया"],
+  "incident.placeText": ["Incident location", "घटना भएको स्थान"],
+  "incident.bsDate": ["Incident date (B.S.)", "घटना भएको मिति (वि.सं.)"],
+  "incident.timeText": ["Incident time", "घटना भएको समय"],
+  narrative: ["Incident narrative", "घटनाको विवरण"],
+  "loss.amount": ["Loss / damage amount", "क्षति वा नोक्सानीको रकम"],
+  "evidence.list": ["Evidence", "प्रमाणहरू"],
+  "vehicle.number": ["Vehicle number", "सवारी साधन नम्बर"],
+  "witness.name": ["Witness name", "साक्षीको नाम"],
+  "witness.phone": ["Witness phone", "साक्षीको फोन"],
+};
+
+function fieldLabel(key, nepali) {
+  const labels = FIELD_LABELS[key];
+  return labels ? labels[nepali ? 1 : 0] : key;
+}
+
+function missingQuestion(key, fallback, nepali) {
+  const questions = {
+    "complainant.name": "जाहेरी दिने व्यक्तिको नाम के हो?",
+    "complainant.address": "जाहेरी दिने व्यक्तिको ठेगाना के हो?",
+    "complainant.phone": "जाहेरी दिने व्यक्तिको फोन नम्बर के हो?",
+    "incident.type": "मुद्दाको प्रकार के हो?",
+    "accused.name": "आरोपित व्यक्तिको नाम वा हुलिया के हो?",
+    "accused.address": "आरोपित व्यक्तिको ठेगाना के हो?",
+    "accused.parentName": "आरोपित व्यक्तिको बाबु वा आमाको नाम के हो?",
+    "accused.description": "आरोपित व्यक्तिको हुलिया कस्तो छ?",
+    "incident.placeText": "घटना भएको स्थान वा ठेगाना के हो?",
+    "incident.bsDate": "घटना भएको मिति के हो?",
+    "incident.timeText": "घटना भएको समय कति हो?",
+    narrative: "घटनाको विस्तृत विवरण के हो?",
+    "loss.amount": "कति रकम वा सम्पत्तिको क्षति भएको छ?",
+    "evidence.list": "कुन प्रमाणहरू उपलब्ध छन्?",
+    "vehicle.number": "सम्बन्धित सवारी साधनको नम्बर के हो?",
+    "witness.name": "साक्षीको नाम के हो?",
+    "witness.phone": "साक्षीको फोन नम्बर के हो?",
+  };
+  return nepali ? (questions[key] || fallback) : (fallback || key);
+}
+
+function confBand(c) {
+  if (c == null) return { label: "—", cls: "bg-paper-2 text-ink-soft/55" };
+  if (c >= 0.85) return { label: "HIGH", cls: "bg-leaf-soft text-leaf" };
+  if (c >= 0.7) return { label: "MED", cls: "bg-amber-soft text-amber" };
+  return { label: "LOW", cls: "bg-crimson-soft text-crimson" };
+}
+
 const SECTIONS = [
   { n: 1, en: "Complainant", np: "जाहेरी दिने व्यक्ति", keys: ["complainant.name", "complainant.address", "complainant.phone"] },
   { n: 2, en: "Case type", np: "मुद्दा", keys: ["incident.type"] },
@@ -22,13 +100,6 @@ const SECTIONS = [
   { n: 6, en: "Incident", np: "कसूर सम्बन्धी विवरण", keys: ["incident.placeText", "incident.bsDate", "incident.timeText", "narrative"] },
   { n: 7, en: "Loss, evidence, witness", np: "क्षति, प्रमाण, साक्षी", keys: ["loss.amount", "evidence.list", "vehicle.number", "witness.name", "witness.phone"] },
 ];
-
-function confBand(c) {
-  if (c == null) return { label: "—", cls: "bg-paper-2 text-ink-soft/55" };
-  if (c >= 0.85) return { label: "HIGH", cls: "bg-leaf-soft text-leaf" };
-  if (c >= 0.7) return { label: "MED", cls: "bg-amber-soft text-amber" };
-  return { label: "LOW", cls: "bg-crimson-soft text-crimson" };
-}
 
 export default function Draft() {
   const { caseId } = useParams();
@@ -52,6 +123,11 @@ export default function Draft() {
   const [serial, setSerial] = useState(user?.badgeId || "");
   const [dist, setDist] = useState(null);
   const [idErr, setIdErr] = useState("");
+  const [showTranslatedTranscript, setShowTranslatedTranscript] = useState(false);
+  const [translatingTranscript, setTranslatingTranscript] = useState(false);
+  const [translationError, setTranslationError] = useState("");
+  const [classificationReason, setClassificationReason] = useState("");
+  const [classificationSummary, setClassificationSummary] = useState("");
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
@@ -65,11 +141,66 @@ export default function Draft() {
     const onFinal = (p) =>
       p.caseId === caseId &&
       setCaseDoc((c) =>
-        c ? { ...c, fields: p.fields, missingFields: p.missingFields || c.missingFields } : c
+        c ? {
+        ...c,
+        fields: p.fields,
+        missingFields: p.missingFields || c.missingFields,
+        transcript: p.transcript || c.transcript,
+        classification: p.classification || c.classification,
+      } : c
       );
     s.on("form:final", onFinal);
     return () => s.off("form:final", onFinal);
   }, [caseId, nav]);
+
+  useEffect(() => {
+    const summary = caseDoc?.classification?.summary || "";
+    if (!summary || !np) { setClassificationSummary(summary); return; }
+    let alive = true;
+    api.post("/ai/translate", { text: summary, targetLanguage: "ne" })
+      .then(({ data }) => { if (alive) setClassificationSummary(data.translatedText || summary); })
+      .catch(() => { if (alive) setClassificationSummary(summary); });
+    return () => { alive = false; };
+  }, [caseDoc?.classification?.summary, np]);
+
+  useEffect(() => {
+    const reason = caseDoc?.classification?.reason || "";
+    if (!reason || !np) { setClassificationReason(reason); return; }
+    let alive = true;
+    api.post("/ai/translate", { text: reason, targetLanguage: "ne" })
+      .then(({ data }) => { if (alive) setClassificationReason(data.translatedText || reason); })
+      .catch(() => { if (alive) setClassificationReason(reason); });
+    return () => { alive = false; };
+  }, [caseDoc?.classification?.reason, np]);
+
+  function beginEdit(key) {
+    const existing = fieldsByKey.get(key);
+    setEditing(key);
+    setDraftVal(existing?.value == null ? "" : String(existing.value));
+    focusField(key);
+  }
+
+  async function translateTranscript() {
+    const original = caseDoc.transcript?.originalText || "";
+    if (!original) return;
+    const currentTarget = caseDoc.transcript?.targetLanguage;
+    const targetLanguage = currentTarget || (caseDoc.transcript?.detectedLanguage === "ne" ? "en" : "ne");
+    if (caseDoc.transcript?.translatedText) {
+      setShowTranslatedTranscript((v) => !v);
+      return;
+    }
+    setTranslatingTranscript(true);
+    setTranslationError("");
+    try {
+      const { data } = await api.post("/ai/translate", { text: original, targetLanguage });
+      setCaseDoc((c) => ({ ...c, transcript: { ...c.transcript, translatedText: data.translatedText, targetLanguage } }));
+      setShowTranslatedTranscript(true);
+    } catch (e) {
+      setTranslationError(e.response?.data?.error || (np ? "अनुवाद उपलब्ध भएन।" : "Translation is unavailable."));
+    } finally {
+      setTranslatingTranscript(false);
+    }
+  }
 
   useEffect(() => {
     if (!showIdentity) return;
@@ -296,6 +427,39 @@ export default function Draft() {
 
               {/* Paper */}
               <div className="px-6 py-8 md:px-10">
+                {caseDoc.transcript?.originalText && (
+                  <section className="mb-4 rounded-card border border-sky/25 bg-white p-4 shadow-[var(--shadow-card)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-navy">{np ? "मूल अडियो र अनुवाद" : "Original audio transcript & translation"}</h2>
+                      <Button size="sm" variant="outline" loading={translatingTranscript} onClick={translateTranscript}>
+                        {showTranslatedTranscript ? (np ? "मूल पाठ देखाउनुहोस्" : "Show original") : (np ? "अनुवाद देखाउनुहोस्" : "Show translation")}
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-[11px] uppercase tracking-wide text-ink-soft/50">
+                      {np ? "मूल भाषा" : "Original"}: {caseDoc.transcript.detectedLanguage || "auto-detected"}
+                    </p>
+                    <p className="np mt-1 whitespace-pre-wrap text-sm leading-relaxed text-navy">
+                      {showTranslatedTranscript && caseDoc.transcript.translatedText ? caseDoc.transcript.translatedText : caseDoc.transcript.originalText}
+                    </p>
+                    {translationError && <p className="mt-2 text-xs text-crimson">{translationError}</p>}
+                    <p className="mt-2 text-[11px] text-ink-soft/55">{np ? "अनुवाद प्रमाणिकरणका लागि हो; मूल अडियो/पाठलाई आधिकारिक स्रोत मान्नुहोस्।" : "Translation is for verification; use the original audio and transcript as the source record."}</p>
+                  </section>
+                )}
+
+                {caseDoc.classification && (
+                  <section className="mb-4 rounded-card border border-amber/25 bg-amber-soft/35 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-navy">{np ? "AI मुद्दा वर्गीकरण" : "AI complaint classification"}</h2>
+                      <span className="rounded-full bg-white px-2 py-1 text-[11px] font-semibold text-amber">
+                        {caseDoc.classification.reviewRequired ? (np ? "अधिकारीले जाँच्नुपर्ने" : "Officer review required") : (np ? "सुझाव" : "Suggested")}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-navy">{categoryLabel(caseDoc.classification.caseType, np)} {caseDoc.classification.confidence != null ? `· ${(caseDoc.classification.confidence * 100).toFixed(0)}%` : ""}</p>
+                    {classificationSummary && <p className="mt-1 text-sm text-navy">{classificationSummary}</p>}
+                    {classificationReason && <p className="mt-1 text-xs text-ink-soft/75">{classificationReason}</p>}
+                  </section>
+                )}
+
                 <p className="text-center text-sm font-semibold text-ink-soft/75">
                   {np ? "जिल्ला प्रहरी कार्यालय" : "District Police Office"}
                 </p>
@@ -388,9 +552,21 @@ export default function Draft() {
                                   </Button>
                                 </div>
                               ) : (
-                                <p className="text-sm italic text-ink-soft/40">
-                                  {np ? "उल्लेख छैन" : "Not stated"}
-                                </p>
+                                <div className="flex items-center justify-between">
+                                  <p className="text-sm italic text-ink-soft/40">
+                                    {np ? "उल्लेख छैन" : "Not stated"}
+                                  </p>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setEditing(key);
+                                      setDraftVal("");
+                                    }}
+                                  >
+                                    {t("draft_edit")}
+                                  </Button>
+                                </div>
                               )}
                             </dd>
                           </div>
@@ -457,10 +633,14 @@ export default function Draft() {
 
                 {(caseDoc.missingFields || []).map((m) => (
                   <li key={m.key} className="rounded-lg border border-crimson/20 bg-crimson-soft/40 p-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-crimson">MISSING</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-crimson">{np ? "छुटेको" : "MISSING"}</span>
+                      <Button size="sm" variant="outline" onClick={() => beginEdit(m.key)}>
+                        {np ? "भर्नुहोस्" : "Fill field"}
+                      </Button>
                     </div>
-                    <p className="np mt-1 text-xs text-navy">{m.question}</p>
+                    <p className="mt-1 text-[11px] font-medium text-navy">{fieldLabel(m.key, np)}</p>
+                    <p className="np mt-1 text-xs text-navy">{missingQuestion(m.key, m.question, np)}</p>
                   </li>
                 ))}
               </ul>

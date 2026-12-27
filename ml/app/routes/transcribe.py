@@ -12,7 +12,7 @@ class TranscribeReq(BaseModel):
 @router.post("/transcribe")
 def transcribe(req: TranscribeReq):
     try:
-        text, segs = transcribe_file(req.audioPath, language="ne")
+        text, segs = transcribe_file(req.audioPath, language=None)
         segs = diarize_and_label(req.audioPath, segs)
         return {
             "text": text,
